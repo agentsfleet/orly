@@ -297,7 +297,7 @@ jobs:
         with: {role-to-assume: "<LAUNCHER_ROLE_ARN>", aws-region: ap-south-1}
       - uses: tailscale/github-action@v3
         with: {oauth-client-id: "${{ secrets.TS_CI_OAUTH_CLIENT_ID }}", oauth-secret: "${{ secrets.TS_CI_OAUTH_SECRET }}", tags: "tag:ci"}
-      - run: bunx --bun @agentsfleet/orly@0.70.0 burst "$LANE" --provider "$PROVIDER" --ref "$GITHUB_REF_NAME"
+      - run: bunx --bun @agentsfleet/orly@0.80.0 burst "$LANE" --provider "$PROVIDER" --ref "$GITHUB_REF_NAME"
         env:
           LANE: ${{ inputs.lane }}
           PROVIDER: ${{ inputs.provider }}

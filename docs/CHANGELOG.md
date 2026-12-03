@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.70.0 (2026-11-22)
+## 0.80.0 (2026-12-03)
 
 Burst machines join the caller's tailnet, and a lane survives the caller changing network. `orly gate pr` reuses a run made before the commit, and checks coupled paths and new tests.
 
@@ -12,8 +12,9 @@ Burst machines join the caller's tailnet, and a lane survives the caller changin
 - **Coupled paths** — `coupled` path groups in `.orly/orly.json` fail `gate pr` on a one-sided change.
 - **Proofs** — `orly proof` records that a new test failed with its change reverted, and `gate pr` names new tests without such a record.
 - **Notes** — `orly note` adds an owner's ruling, dated, to the active spec.
+- **Docs pages** — Page front matter drops `product_version`, which nothing read. DOC-31 now asks for `verified`, and a recheck when a release changes what a page describes.
 - **Spec review** — `orly-spec` runs the Elephant-Goldfish Model (EGM) reviewers itself and applies their accepted findings to the spec.
-- **Upgrade** — Follow the Tailscale setup in [Burst lanes](BURST.md#one-time-setup-for-tailscale) before the next run, then run `bunx --bun @agentsfleet/orly@0.70.0 update` after this version is published. Drop any `reuse` policy whose command reads Git history; evidence from earlier releases runs fresh.
+- **Upgrade** — Follow the Tailscale setup in [Burst lanes](BURST.md#one-time-setup-for-tailscale) before the next run, then run `bunx --bun @agentsfleet/orly@0.80.0 update` after this version is published. Drop any `reuse` policy whose command reads Git history; evidence from earlier releases runs fresh.
 
 ## 0.60.4 (2026-11-20)
 
