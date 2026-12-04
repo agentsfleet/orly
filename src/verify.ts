@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { localSelection } from "./config";
 import { managedContent } from "./installation/plan";
-import { hashContent, isString, objectArray, objectValue, RulesModel } from "./model";
+import { hashContent, RulesModel } from "./model";
 import { Renderer } from "./render";
 import { catalogueFindings } from "./standards";
 import { AGENTS_FILENAME } from "./loaders";
@@ -49,13 +49,10 @@ function check(name: string, findings: string[]): VerificationCheck {
 // A target the checkout does not carry is silence, not drift: a consumer-only
 // path (a skill copied into `.claude/skills/`) is absent here by design.
 export async function packSourceErrors(model: RulesModel, packs: string[]): Promise<string[]> {
-  const registryPacks = model.packs;
-  const known = new Set(Object.keys(registryPacks));
+  const known = new Set(Object.keys(model.packs));
   const findings = new Set<string>();
   for (const name of packs) {
-    const pack = objectValue(registryPacks[name], `pack ${name}`);
-    for (const entry of objectArray(pack.managed_files, `pack ${name} managed_files`)) {
-      if (!isString(entry.source) || !isString(entry.target)) continue;
+    for (const entry of model.managedFiles(name)) {
       // Same path on both sides is the source itself — nothing to compare it to.
       if (entry.source === entry.target) continue;
       const targetPath = join(model.root, entry.target);

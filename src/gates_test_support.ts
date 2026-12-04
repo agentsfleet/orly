@@ -1,4 +1,4 @@
-// Test harness for the gate suites (gates.test.ts, gates_spec.test.ts).
+// Test harness for the gate suites (gates.test.ts and siblings).
 // Extracted per the code standard's length rule (FLL): inline test
 // support is the first cut on an over-long file, because coverage instruments
 // count harness code written inline as product.

@@ -21,7 +21,7 @@ const INCLUDE_PATTERN = /^-?include\s+(\S+)/;
 // Packs a repository only receives when it asks: Kishore's own address handles
 // and agentsfleet's product surface mean nothing in a stranger's checkout, so
 // they are never inferred — `.orly/orly.json` names them or they stay out.
-const OPT_IN_PACKS = ["persona.indy", "product.agentsfleet", "workflow.governance"];
+const OPT_IN_PACKS = ["persona.indy", "product.agentsfleet", "workflow.governance", "workflow.memory"];
 
 // Directories that are never the repository's own source: scanning them makes
 // a Rust crate look like it writes TypeScript because one dependency does.

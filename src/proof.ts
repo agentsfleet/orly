@@ -2,8 +2,9 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runCommand } from "./command_runner";
-import { gitOutput } from "./git_env";
+import { gitOutput, gitPaths } from "./git_env";
 import { OrlyError } from "./model";
+import { TEST_PATH } from "./surfaces";
 import { saveProof, type Proof } from "./verification_store";
 
 type Language = { name: string; file: RegExp; declarations: (lines: string[]) => string[] };
@@ -11,7 +12,6 @@ type DeclaredTest = { file: string; test: string };
 
 const UTF8 = "utf8";
 const NEWLINE = /\r?\n/;
-const TEST_PATH = /(^|\/)tests?\/|\.test\.|_test\.|\.spec\./;
 // `test("name")`, `it.each([…])("name")` and their modifiers, on one line,
 // or the `])("name"` line that closes a table spread over several lines.
 const SCRIPT_TEST = /^\s*(?:(?:test|it)(?:\.\w+(?:\([^()]*\))?)*|\]\))\(\s*(["'`])((?:\\.|(?!\1).)*)\1/;
@@ -54,20 +54,18 @@ export function recordProof(root: string, file: string, test: string, command: s
 // The tests a branch declares anew or renames, read from the lines it adds.
 // A changed body under an unchanged declaration is not seen.
 export function newTests(root: string, base: string, changed: string[]): DeclaredTest[] {
-  return changed.filter((file) => languageOf(file) !== undefined).flatMap((file) => {
+  return changed.flatMap((file) => {
+    const language = languageOf(file);
+    if (!language) return [];
     const patch = gitOutput(root, ["diff", "--no-ext-diff", "--no-color", "--unified=0", `${base}..HEAD`, "--", file], true);
     const added = patch.split(NEWLINE).filter((line) => line.startsWith("+") && !line.startsWith("+++")).map((line) => line.slice(1));
-    return [...new Set(languageOf(file)?.declarations(added))].map((test) => ({ file, test }));
+    return [...new Set(language.declarations(added))].map((test) => ({ file, test }));
   });
-}
-
-function supportedLanguages(): string {
-  return LANGUAGES.map((language) => language.name).join(", ");
 }
 
 function declaredIn(root: string, file: string): string[] {
   const language = languageOf(file);
-  if (!language) throw new OrlyError(`${file} is not a test file orly reads; it reads tests in ${supportedLanguages()}`);
+  if (!language) throw new OrlyError(`${file} is not a test file orly reads; it reads tests in ${LANGUAGES.map((entry) => entry.name).join(", ")}`);
   const path = join(root, file);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) throw new OrlyError(`${file} is not a file in this repository`);
   return language.declarations(readFileSync(path, UTF8).split(NEWLINE));
@@ -76,7 +74,7 @@ function declaredIn(root: string, file: string): string[] {
 function languageOf(file: string): Language | undefined {
   const language = LANGUAGES.find((candidate) => candidate.file.test(file));
   // Rust keeps unit tests beside the code, so any Rust file may declare one.
-  if (!language || (language.name !== "Rust" && !TEST_PATH.test(file) && !/(^|\/)test_[^/]*\.py$/.test(file))) return undefined;
+  if (!language || (language.name !== "Rust" && !TEST_PATH.test(file))) return undefined;
   return language;
 }
 
@@ -105,6 +103,6 @@ function rustTests(lines: string[]): string[] {
 // The code the run saw, as a diff from HEAD of every changed path that is not
 // a test: the reverted hunk or the mutation, or nothing when HEAD's code ran.
 function mutation(root: string): string {
-  const paths = gitOutput(root, ["diff", "--name-only", "-z", "HEAD"], true).split("\0").filter((path) => path && !TEST_PATH.test(path));
+  const paths = gitPaths(root, ["diff", "--name-only", "-z", "HEAD"], true).filter((path) => !TEST_PATH.test(path));
   return paths.length === 0 ? "" : gitOutput(root, ["diff", "--no-ext-diff", "--no-color", "HEAD", "--", ...paths], true);
 }

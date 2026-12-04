@@ -19,6 +19,7 @@ describe("user surface", () => {
   test("tests, markdown, and other packages do not count", () => {
     expect(isUserSurface("src/agentsfleetd/http/handlers/fleets.test.zig", USER_PREFIXES)).toBeFalse();
     expect(isUserSurface("ui/packages/app/tests/fleet.spec.ts", USER_PREFIXES)).toBeFalse();
+    expect(isUserSurface("cli/src/test_deploy.py", USER_PREFIXES)).toBeFalse();
     expect(isUserSurface("public/openapi/AGENTS.md", USER_PREFIXES)).toBeFalse();
     expect(isUserSurface("ui/packages/website/pages/index.tsx", USER_PREFIXES)).toBeFalse();
     expect(isUserSurface("src/lib/pool.zig", USER_PREFIXES)).toBeFalse();
@@ -43,7 +44,7 @@ describe("code classification", () => {
     expect(isCode("src/agentsfleetd/tests.zig")).toBeTrue();
     expect(isCode("ui/packages/app/tests/fleet.spec.ts")).toBeTrue();
     expect(isCode("docs/RUNBOOK.md")).toBeFalse();
-    expect(isCode("SOUL.md")).toBeFalse();
+    expect(isCode("NOTES.md")).toBeFalse();
   });
 });
 

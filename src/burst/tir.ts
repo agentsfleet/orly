@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { required } from "./settings";
 import { OrlyError } from "../model";
-import { IPV4 } from "./types";
+import { HttpStatusError, IPV4 } from "./types";
 
 export type Plan = { sku: string; priceId: number };
 export type OsImage = { name: string; version: string; versionId: number };
@@ -40,15 +40,6 @@ const namedSchema = z.object({ data: z.array(z.object({ id: identifier, name: z.
 const createdSchema = z.object({ data: z.union([z.object({ id: identifier }), z.object({ created: z.array(z.object({ id: identifier })).min(1) })]) });
 const vmSchema = z.object({ data: z.object({ status: z.string(), public_ip: z.string().nullish() }) });
 const snapshotSchema = z.object({ id: identifier, name: z.string(), status: z.string(), size_gb: z.coerce.number().nullish(), image_details: z.object({ version_id: z.number().nullish() }).nullish() });
-
-export class E2eRequestFailed extends OrlyError {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
 
 // One method per TIR operation orly uses. The API key rides in the query
 // string and the token in the Authorization header, so no URL is ever printed:
@@ -191,7 +182,7 @@ export class E2eApi {
       const text = await response.text();
       return text ? JSON.parse(text) : {};
     } catch (error) {
-      if (isHTTPError(error)) throw new E2eRequestFailed(`E2E TIR ${method} ${path} answered ${error.response.status}${options.quiet ? "" : `: ${errorMessage(error.data)}`}`, error.response.status);
+      if (isHTTPError(error)) throw new HttpStatusError(`E2E TIR ${method} ${path} answered ${error.response.status}${options.quiet ? "" : `: ${errorMessage(error.data)}`}`, error.response.status);
       throw error;
     }
   }

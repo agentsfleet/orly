@@ -28,19 +28,20 @@ Legacy-form files already under `docs/v1/` or `docs/v2/done/` keep their names.
 - **Applies to:** choosing `M<N>_<WS>` for a new spec, and the next migration or schema slot
 - **Checked by:** review
 - **Bad:** `ls docs/v*` in a worktree last fetched a week ago
-- **Good:** `git fetch origin`, then `git ls-tree -r --name-only origin/main docs/`
-- **Why:** a local listing misses numbers that other branches already merged, so two specs or migrations collide.
+- **Good:** `git fetch origin`, then check `git ls-tree -r --name-only origin/main docs/` and `git log origin/main --name-only --pretty=format: -- 'docs/v*/'`
+- **Why:** a local or tree-only listing misses merged or archived numbers, so two specs or migrations collide.
 
-A number already used under `done/` is never reused.
+A number already used under `done/` or closed into Notion is never reused.
 
 ### SPEC-STATUS — `**Status:**` is PENDING, IN_PROGRESS, DONE or DEFERRED, and the spec's directory agrees with it.
 - **Applies to:** the Status header and the spec's location
 - **Checked by:** review
 - **Bad:** `**Status:** DONE` on a spec in `active/`; `**Status:** WIP`
-- **Good:** PENDING in `pending/`, IN_PROGRESS in `active/` from implementation start, DONE in `done/`
+- **Good:** PENDING in `pending/`, IN_PROGRESS in `active/` from implementation start, DONE in `done/` (or closed into Notion when `workflow.memory` is active)
 - **Why:** readers and tools find work by directory, so a mismatch hides it.
 
 A DEFERRED spec moves to `done/` as a record, and Discovery holds the reason and the conditions for reopening it.
+When `workflow.memory` is active, completed or deferred specs record closure in Notion (`MEM-BOUNDARY`) and delete the `active/` file instead of moving to `done/`.
 
 ### SPEC-SIZE — A spec holds 3 to 9 Sections in at most 500 lines, and a milestone holds at most four Workstreams.
 - **Applies to:** spec scope and milestone decomposition
@@ -184,7 +185,7 @@ Command-line work states which of six practices it follows:
 - **Good:** "`tests/support/project.rs` | EDIT | seeds the new column"
 - **Why:** the table scopes review and orphan sweeps, and line numbers drift.
 
-The table includes the spec itself, its move to `done/`, the changelog entry and any architecture page. It also names real writers and readers, schema registration, grants, fixtures, deployment and secret references, and protocol docs. Edits outside it need the owner's approval.
+The table includes the spec itself, its closure (move to `done/`, or removal into Notion under `workflow.memory`), the changelog entry and any architecture page. It also names real writers and readers, schema registration, grants, fixtures, deployment and secret references, and protocol docs. Edits outside it need the owner's approval.
 
 ### SPEC-BLAST — A teardown, rename or flip spec lists every word-boundary hit of its token across the repository, with production and test files apart.
 - **Applies to:** specs that delete, rename or flip a name, flag or path

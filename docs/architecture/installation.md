@@ -1,7 +1,7 @@
 ---
 type: explanation
 audience: contributor
-verified: 2026-11-17
+verified: 2026-12-04
 executable: false
 ---
 

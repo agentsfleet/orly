@@ -1,16 +1,17 @@
+import type { SurfacesConfig } from "./config_validation";
+import { LIVE_VERIFY_LANES } from "./config_validation";
 import type { Criterion, CriterionContext } from "./criteria_support";
 import { criterion } from "./criteria_support";
-import { gitOutput } from "./git_env";
+import { gitOutput, gitPaths } from "./git_env";
 import { scanChangedDocuments } from "./doc_changes";
-import { JsonObject, messageOf } from "./model";
+import { messageOf } from "./model";
 import { NOT_INSTALLED, readConfigSync, RepoConfig } from "./config";
-import { classifyBranch, couplingGaps, DEFAULT_BRANCHES, defaultMergeBase, SurfaceReport } from "./surfaces";
+import { classifyBranch, couplingGaps, DEFAULT_BRANCHES, remoteDefaultBranch, SurfaceReport } from "./surfaces";
 import { commandSetupErrors } from "./validation";
 import { limitsFor } from "./command_limits";
 import { runVerification } from "./verification";
 import { hasProof } from "./verification_store";
 import { newTests } from "./proof";
-
 
 type CommandTier = typeof CONFORM_TIER | typeof FAST_TIER | typeof ALL_TIER;
 
@@ -37,7 +38,7 @@ const FAST_TIER = "fast";
 const ALL_TIER = "all";
 const VERIFY_PREFIX = "verify.";
 const UNIT_LANE = "verify.unit";
-const CONDITIONAL_LANES = ["verify.integration", "verify.memory"];
+const CONDITIONAL_LANES: readonly string[] = LIVE_VERIFY_LANES;
 
 // CONFORM is its own lifecycle stage — EXECUTE → CONFORM → VERIFY — and it is
 // its own tier here for the same reason. Lumped into verify, the deterministic
@@ -68,8 +69,8 @@ function gitBranch(): Criterion {
     const ref = gitOutput(context.root, ["symbolic-ref", "--quiet", "HEAD"]);
     const branch = ref.startsWith(BRANCH_REF_PREFIX) ? ref.slice(BRANCH_REF_PREFIX.length) : "";
     if (!branch) return { ok: false, detail: "HEAD is detached; work on a branch" };
-    const remoteDefault = gitOutput(context.root, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"]);
-    const ok = !DEFAULT_BRANCHES.includes(branch) && remoteDefault !== `refs/remotes/origin/${branch}`;
+    const remoteDefault = remoteDefaultBranch(context.root);
+    const ok = !DEFAULT_BRANCHES.includes(branch) && remoteDefault !== branch;
     return { ok, detail: ok ? `on ${branch}` : `refusing to work on the default branch: ${branch}` };
   });
 }
@@ -77,9 +78,7 @@ function gitBranch(): Criterion {
 function gitTree(): Criterion {
   return criterion(GIT_TREE, (context) => {
     // NUL-separated with one entry per path, so an unusual name is read as it is (CODE-GITZ).
-    const dirty = gitOutput(context.root, ["status", "--porcelain=v1", "-z", "--no-renames", "-uall"], true)
-      .split("\0")
-      .filter(Boolean);
+    const dirty = gitPaths(context.root, ["status", "--porcelain=v1", "-z", "--no-renames", "-uall"], true);
     if (dirty.length === 0) return { ok: true, detail: "clean" };
     if (context.acceptDirty) return { ok: true, detail: `${dirty.length} dirty path(s) accepted` };
     return { ok: false, detail: `${dirty.length} uncommitted path(s), first: ${dirty[0] ?? ""}` };
@@ -101,10 +100,12 @@ function repositoryConfig(): Criterion {
   return criterion(REPO_CONFIG, (context) => {
     try {
       const config = readConfigSync(context.root);
+      context.config = config ?? null;
       if (!config) return { ok: false, detail: NOT_INSTALLED };
       const errors = commandSetupErrors(config.commands);
       return { ok: errors.length === 0, detail: errors.length > 0 ? errors.join(DETAIL_SEPARATOR) : `${Object.keys(config.commands).length} command(s) declared` };
     } catch (error) {
+      context.config = null;
       return { ok: false, detail: messageOf(error) };
     }
   });
@@ -171,8 +172,8 @@ function pathsCoupled(): Criterion {
 // much work a gate repeats but never its verdict.
 function testsProven(): Criterion {
   return criterion(TESTS_PROVEN, (context) => {
-    const changed = report(context, resolvedConfig(context)?.surfaces).changed;
-    const tests = newTests(context.root, defaultMergeBase(context.root), changed);
+    const surfaces = report(context, resolvedConfig(context)?.surfaces);
+    const tests = newTests(context.root, surfaces.base, surfaces.changed);
     if (tests.length === 0) return { ok: true, detail: "no new test declarations on this branch" };
     const unproven = tests.filter(({ file, test }) => !hasProof(context.root, file, test));
     if (unproven.length === 0) return { ok: true, detail: `${tests.length} new test(s), each with a fail-before proof` };
@@ -184,7 +185,7 @@ function testsProven(): Criterion {
 function docsLanguage(): Criterion {
   return criterion(DOCS_LANGUAGE, (context) => {
     try {
-      const findings = scanChangedDocuments(context.root);
+      const findings = scanChangedDocuments(context.root, context.base);
       if (findings.length === 0) return { ok: true, detail: "changed documentation prose is clean" };
       const named = findings.slice(0, NAMED_FINDINGS).map((finding) =>
         `${finding.file}:${finding.line} ${finding.code}: ${finding.message}`);
@@ -196,15 +197,19 @@ function docsLanguage(): Criterion {
 }
 
 // The branch is classified once per inspection and cached on the context.
-function report(context: CriterionContext, surfaces: JsonObject | undefined): SurfaceReport {
-  context.surfaces ??= classifyBranch(context.root, surfaces);
+function report(context: CriterionContext, surfaces: SurfacesConfig | undefined): SurfaceReport {
+  context.surfaces ??= classifyBranch(context.root, surfaces, context.base);
   return context.surfaces;
 }
 
 function resolvedConfig(context: CriterionContext): RepoConfig | undefined {
+  if (context.config !== undefined) return context.config ?? undefined;
   try {
-    return readConfigSync(context.root);
+    const config = readConfigSync(context.root);
+    context.config = config ?? null;
+    return config;
   } catch {
+    context.config = null;
     return undefined;
   }
 }

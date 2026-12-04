@@ -1,6 +1,17 @@
 import type { RepoConfig } from "../config";
+import { OrlyError } from "../model";
 import type { BurstSettings } from "./settings";
 import type { Tailnet } from "./tailnet";
+
+// HTTP failure from a burst cloud or tailnet API carrying its status code.
+export class HttpStatusError extends OrlyError {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 // Shared by the command line and the cloud lifecycle.
 export const LANE_PREFIX = "burst.";
@@ -51,7 +62,7 @@ export type Image = { id: string; name: string; snapshot: boolean };
 // run's deadline came; the cloud finishes it, and lanes use it once it is.
 export type Snapshot = { id: string; name: string; sizeGb: number | undefined; parts: string[]; ready: boolean };
 // How an AWS machine is rented; a Spot price is there when AWS said it.
-export type Billing = { market: "on-demand" } | { market: "spot"; hourly: number | undefined };
+type Billing = { market: "on-demand" } | { market: "spot"; hourly: number | undefined };
 // `node` is the name the machine joins the tailnet as. `address` is the
 // public one the cloud reports until it has joined, and its tailnet one after.
 export type Machine = { id: string; label: string; address: string | undefined; node?: string | undefined; billing?: Billing };

@@ -11,7 +11,7 @@ import { done, failed, ongoing } from "./progress";
 import { machineDeadline, resolveSecrets } from "./process";
 import { archiveDirectories, forgetRunFiles, leaveTailnet, reachable, runOverSsh } from "./ssh";
 import { LANE_PREFIX, MINUTE_MS, runTail } from "./types";
-import { messageOf, OrlyError } from "../model";
+import { hashContent, messageOf, OrlyError } from "../model";
 
 // What only a lane receives: its secrets and its copied directories.
 type LaneInputs = { secrets: Environment; directories: readonly StagedDirectory[] };
@@ -227,7 +227,7 @@ function snapshotName(repo: string, image: Image, now: Date): string {
 }
 
 function imageDigest(image: Image): string {
-  return new Bun.CryptoHasher("sha256").update(image.id).digest("hex").slice(0, IMAGE_DIGEST_CHARS);
+  return hashContent(image.id).slice(0, IMAGE_DIGEST_CHARS);
 }
 
 function requireActive(run: BurstRun): void {

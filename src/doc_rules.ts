@@ -22,7 +22,7 @@ const EM_DASH = "—";
 // corpus the budget flagged 36 of 39 pages, which is a rule mis-fit rather
 // than 36 defects. These pages keep every other rule.
 const RULE_PAGE_DIRECTORIES = ["core/", "skills/", "standards/", "agents/"];
-const RULE_PAGE_FILES = ["AGENTS.md", "AGENTS.orly.md", "SOUL.md", "RULES.md"];
+const RULE_PAGE_FILES = ["AGENTS.md", "AGENTS.orly.md", "RULES.md"];
 
 function isRulePage(file: string): boolean {
   const normalised = file.replaceAll("\\", "/");
@@ -65,9 +65,7 @@ const BANNED_WORD_GROUPS = {
   "supercharge", "supercharges", "supercharged", "supercharging",
   "embark", "embarks", "embarked", "embarking",
   "ever-evolving", "tapestry", "realm", "realms",
-  // SOUL.md's reply-shape list restated these and drifted from this one. The
-  // prose in DOCUMENTATION_RULES.md named only the British "utilise" while
-  // the American forms above were already enforced here.
+  // Enforces both British and American spellings from standards/docs.md.
   "streamline", "streamlines", "streamlined", "streamlining",
   "empower", "empowers", "empowered", "empowering",
   "journey", "journeys", "landscape", "landscapes", "testament",

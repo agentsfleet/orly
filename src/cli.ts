@@ -1,20 +1,19 @@
 #!/usr/bin/env bun
 import { existsSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { burst } from "./burst/index";
 import { printHelp } from "./cli_help";
-import { selectPacks } from "./config_discovery";
-import { CONFIG_PATH, managedDrift, NOT_INSTALLED, readConfig } from "./config";
+import { CONFIG_PATH, localSelection, managedDrift, NOT_INSTALLED, readConfig } from "./config";
 import { GateReport, isGateName, recordOverride, runGate, runGates } from "./gates";
-import { agentRuntimes, defaultHomes, helperSources, missingHelpers } from "./helpers";
+import { agentRuntimes, antigravityPresent, defaultHomes, helperSources, missingHelpers } from "./helpers";
 import { install, InstallResult } from "./install";
-import { isString, messageOf, OrlyError, readJsonObject, RulesModel } from "./model";
+import { isBelow, isString, messageOf, OrlyError, readJsonObject, RulesModel } from "./model";
 import { appendNote } from "./note";
 import { recordProof } from "./proof";
 import { Renderer } from "./render";
 import { verifyRuleset } from "./verify";
-import { commandSetupErrors } from "./validation";
+import { setupErrors } from "./validation";
 import { git } from "./git_env";
 
 const PASS_RESULT = "pass";
@@ -176,18 +175,19 @@ async function packageVersion(model: RulesModel): Promise<string> {
 // Both verbs materialise the same way: the repository's own `.orly/orly.json`
 // names its packs and commands, so neither asks the caller who this repo is.
 async function materialise(model: RulesModel, args: string[], isInit: boolean): Promise<number> {
+  const requested: string[] = [];
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === WITH_FLAG) {
       const value = args[++index];
       if (!value || value.startsWith("-")) throw new OrlyError(`${WITH_FLAG} requires a pack name`);
+      requested.push(value);
     } else if (!argument || ![FORCE_FLAG, NO_HOOKS_FLAG, DRY_RUN_FLAG, JSON_FLAG].includes(argument)) throw new OrlyError(INSTALL_OPTIONS_ERROR);
   }
   model.validate();
   const targetRoot = projectRoot();
   const existing = await readConfig(targetRoot);
   if (!isInit && !existing) throw new OrlyError(NOT_INSTALLED);
-  const requested = optionalValues(args, WITH_FLAG);
   // --dry-run changes nothing, and recording an opt-in pack is a change. It
   // still previews as though the pack were taken, so what you see is what the
   // real run would write.
@@ -202,9 +202,10 @@ async function materialise(model: RulesModel, args: string[], isInit: boolean): 
     installHooks: !args.includes(NO_HOOKS_FLAG),
     orlyVersion: await packageVersion(model),
   });
-  const setupErrors = result.ok ? commandSetupErrors((await readConfig(targetRoot))!.commands) : [];
-  if (args.includes(JSON_FLAG)) console.log(JSON.stringify({ ...result, setupErrors }, undefined, JSON_INDENT));
-  else printInstall(result, setupErrors);
+  const installed = result.ok ? await readConfig(targetRoot) : undefined;
+  const incomplete = installed ? setupErrors(installed) : [];
+  if (args.includes(JSON_FLAG)) console.log(JSON.stringify({ ...result, setupErrors: incomplete }, undefined, JSON_INDENT));
+  else printInstall(result, incomplete);
   return result.ok ? 0 : 1;
 }
 
@@ -230,50 +231,41 @@ function projectRoot(): string {
   return result.stdout.toString().trim();
 }
 
+// A repository with no lock reports missing install after helper checks. One
+// that has a lock must still match it on disk; which orly version wrote them is
+// not checked, because one global orly serves repositories on different pins.
 async function doctorGlobal(model: RulesModel): Promise<number> {
   const homes = defaultHomes();
-  const errors = [...await doctorInstall(), ...missingHelpers(helperSources(model.registry), homes)];
+  const targetRoot = projectRoot();
+  const config = await readConfig(targetRoot);
+  const errors = [...(config ? managedDrift(targetRoot, config) : []), ...missingHelpers(helperSources(model.registry), homes)];
   if (errors.length > 0) {
     for (const error of errors) console.log(`${FAIL_GLYPH} ${error}`);
     return 1;
   }
   const runtimes = agentRuntimes(homes);
+  const antigravity = antigravityPresent(homes);
   console.log(runtimes.length === 0
-    ? `${PASS_GLYPH} no agent runtime on this machine; gstack and EGM not checked`
-    : `${PASS_GLYPH} gstack and EGM are installed for ${runtimes.join(" and ")}`);
-  const config = await readConfig(projectRoot());
+    ? (antigravity
+      ? `${PASS_GLYPH} Antigravity detected; gstack and EGM apply to Claude Code and Codex`
+      : `${PASS_GLYPH} no agent runtime on this machine; gstack and EGM not checked`)
+    : `${PASS_GLYPH} gstack and EGM are installed for ${runtimes.join(" and ")}${antigravity ? "; Antigravity detected" : ""}`);
   if (!config) {
     console.log(`${FAIL_GLYPH} ${NOT_INSTALLED}`);
     return 1;
   }
-  const setupErrors = commandSetupErrors(config.commands);
-  for (const error of setupErrors) console.log(`${FAIL_GLYPH} setup incomplete: ${error}`);
-  if (setupErrors.length > 0) return 1;
+  const incomplete = setupErrors(config);
+  for (const error of incomplete) console.log(`${FAIL_GLYPH} setup incomplete: ${error}`);
+  if (incomplete.length > 0) return 1;
   console.log(`${PASS_GLYPH} installed rules match ${CONFIG_PATH}; work and verification commands are declared`);
   return 0;
-}
-
-// A repository with no lock was never installed into — silence, not a finding.
-// One that has a lock must still match it, or the rules it claims to enforce
-// are not the rules on disk. Which orly version wrote them is not checked,
-// because one global orly serves repositories installed by different versions.
-async function doctorInstall(): Promise<string[]> {
-  const targetRoot = projectRoot();
-  const config = await readConfig(targetRoot);
-  return config ? managedDrift(targetRoot, config) : [];
 }
 
 // What init would write, without writing it. Replaces the `render` verb: the
 // preview belongs on the command you are about to run, not beside it.
 async function preview(model: RulesModel, targetRoot: string, requested: string[] = []): Promise<number> {
-  const config = await readConfig(targetRoot);
-  const local = { packs: selectPacks(model, targetRoot, config?.packs ?? [], new Set(config?.managed ?? [])), commands: config?.commands ?? {} };
-  // selectPacks validates the requested names and unions them with what the
-  // repository's own sources select — the same call the real run makes, minus
-  // the write.
-  const packs = requested.length > 0 ? selectPacks(model, targetRoot, [...local.packs, ...requested]) : local.packs;
-  const text = await new Renderer(model).renderText(packs, local.commands);
-  console.log(text);
+  const local = await localSelection(model, targetRoot, requested);
+  console.log(await new Renderer(model).renderText(local.packs, local.commands));
   return 0;
 }
 
@@ -321,8 +313,10 @@ function options(args: string[], flags: string[], usage: string): { values: Map<
 }
 
 function repositoryPath(root: string, path: string): string {
-  const inside = relative(realpathSync(root), resolve(realpathSync(process.cwd()), path));
-  if (!inside || inside.startsWith("..") || isAbsolute(inside)) throw new OrlyError(`${path} is outside this repository`);
+  const resolvedRoot = realpathSync(root);
+  const target = resolve(realpathSync(process.cwd()), path);
+  const inside = relative(resolvedRoot, target);
+  if (!inside || !isBelow(target, resolvedRoot)) throw new OrlyError(`${path} is outside this repository`);
   return inside;
 }
 
@@ -333,16 +327,4 @@ function requireNoArguments(args: string[], usage: string): void {
 function optionalValue(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
   return index < 0 ? undefined : args[index + 1];
-}
-
-// Repeatable: `--with persona.indy --with product.agentsfleet` takes both.
-function optionalValues(args: string[], name: string): string[] {
-  const values: string[] = [];
-  for (const [index, argument] of args.entries()) {
-    if (argument !== name) continue;
-    const value = args[index + 1];
-    if (value === undefined || value.startsWith("-")) throw new OrlyError(`${name} requires a pack name`);
-    values.push(value);
-  }
-  return values;
 }

@@ -123,4 +123,33 @@ describe("orly command", () => {
     expect(result.stdout.toString()).toBe("");
     expect(result.stderr.toString()).toBe("orly: unknown command: skill-event\n");
   });
+
+  test("doctor refuses workflow.memory without memory.project and passes once declared", () => {
+    const repo = mkdtempSync(join(tmpdir(), "orly-doctor-memory-"));
+    const home = mkdtempSync(join(tmpdir(), "orly-doctor-home-"));
+    try {
+      const env = { ...UNSCOPED_ENVIRONMENT, HOME: home, CODEX_HOME: join(home, ".codex"), ANTIGRAVITY_HOME: join(home, ".gemini", "antigravity") };
+      Bun.spawnSync(["git", "init", "-q", repo], { env, stdout: "pipe", stderr: "pipe" });
+      writeFileSync(join(repo, "Makefile"), "test:\n\t@true\n");
+      const init = Bun.spawnSync([COMMAND, "init", "--no-hooks", "--with", "workflow.memory"], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+      expect(init.exitCode).toBe(0);
+      expect(init.stdout.toString()).toContain("workflow.memory requires memory.project");
+
+      const red = Bun.spawnSync([COMMAND, "doctor"], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+      expect(red.exitCode).toBe(1);
+      expect(red.stdout.toString()).toContain("workflow.memory requires memory.project");
+
+      const configPath = join(repo, ".orly", "orly.json");
+      const config = JSON.parse(require("node:fs").readFileSync(configPath, "utf8")) as Record<string, unknown>;
+      config.memory = { project: "demo-app" };
+      writeFileSync(configPath, `${JSON.stringify(config, undefined, 2)}\n`);
+
+      const green = Bun.spawnSync([COMMAND, "doctor"], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+      expect(green.exitCode).toBe(0);
+      expect(green.stdout.toString()).toContain("installed rules match .orly/orly.json");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
 });

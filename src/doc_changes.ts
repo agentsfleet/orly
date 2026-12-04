@@ -19,9 +19,9 @@ const DIFF = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
 
 // Compare the merge base with the working tree, so committed, staged, and
 // unstaged changes use the same line numbers. New, untracked pages join them.
-export function scanChangedDocuments(root: string): DocFinding[] {
+export function scanChangedDocuments(root: string, mergeBase?: string): DocFinding[] {
   gitText(root, [REV_PARSE, "--git-dir"]);
-  const base = defaultMergeBase(root) || gitText(root, [REV_PARSE, "--verify", "HEAD"], true).trim();
+  const base = mergeBase || defaultMergeBase(root) || gitText(root, [REV_PARSE, "--verify", "HEAD"], true).trim();
   const untracked = paths(gitText(root, [LS_FILES, "--others", "--exclude-standard", NUL_PATHS]));
   const tracked = base
     ? paths(gitText(root, [...DIFF, "--name-only", "--diff-filter=ACMRT", NUL_PATHS, base, END_OPTIONS]))

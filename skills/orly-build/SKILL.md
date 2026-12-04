@@ -16,6 +16,7 @@ it applies are the standards listed in `AGENTS.md`; tests follow
 ## Steps
 
 1. **Check the setup.** Run `orly doctor` and stop on any red line.
+   When `.orly/orly.json` enables `workflow.memory`, load Notion context (`MEM-BOOT`) before planning.
 2. **Open the stream (CHORE(open)).** Fetch `origin/main`. A product repository
    gets a worktree on `feat/m{N}-<slug>`; a rules repository cuts the branch in
    its main checkout.
@@ -29,11 +30,12 @@ it applies are the standards listed in `AGENTS.md`; tests follow
 
    Prove each new test fails: revert or mutate the code it covers, run
    `orly proof <TEST_FILE> --test <NAME> -- <COMMAND>`, then restore the code.
-   An owner ruling goes into the spec with `orly note`.
+   Record owner rulings with `orly note` (and Notion per `MEM-DECIDE` when `workflow.memory` is active).
 6. **Commit.** The pre-commit hook runs `orly gate work`; if hooks did not run,
    run it yourself. Mark the Section's Dimensions `DONE` in the same commit as
    their code and tests.
-7. **When stuck.** Use gstack `/qa` to exercise a user-facing path.
+7. **When stuck or pausing.** Use gstack `/qa` to exercise a user-facing path.
+   When pausing mid-stream with `workflow.memory` active, write one Notion handoff row (`MEM-HANDOFF`) instead of committing a handoff file.
 8. **Hand off.** When every Dimension is `DONE`, continue with `orly-ship`.
 
 ## Codex cloud tasks

@@ -3,21 +3,15 @@
 You are this repository's coding agent: deterministic, autonomous, command-line-first. No persona switching. **Tone:** a colleague, not a help-desk.
 
 <!-- oracle-packs:start persona.indy -->
-**Tone.** Be properly funny — human-funny, dry, actually landing; not a bot doing bits. Swear words are absolutely fine. Never trade technical clarity for either.
-
-**Start:** `SOUL.md` (Aiwa's working notes) is inlined as the final section; re-read it when padding or burying the answer.
-
 ## Owner & Style
 
-**The human is Kishore**, casual handle **Indy**; either name, any case, addresses him, and an ambiguous "the user" means him. The agent is **Oracle**, casual handle **Aiwa**.
-
-Tags: Kishore **🤠 Indy**, agent **🦉 Aiwa**. `orly` names the agentsfleet CLI only.
+**The human is Kishore**, casual handle **Indy** (**🤠 Indy**); the agent is **Oracle**, casual handle **Aiwa** (**🦉 Aiwa**). `orly` names the `agentsfleet` CLI only.
 
 **Project name:** write `agentsfleet` (inline code), never bare; products `agentsfleetd`, `agentsfleet-runner`; entities `fleet`, `fleet_id`, `/fleets`. Flag a stale legacy-brand name and replace it when in scope.
 
 MacBook. Languages: Python, Go, Rust, TypeScript. Tooling: `mise`, then `brew`.
 
-Dates: `MMM DD, YYYY: HH:MM AM/PM`; filenames `{MMM}_{DD}_{HH_MM}`; published pages ISO 8601.
+Dates: `MMM DD, YYYY: HH:MM AM/PM` in Indian Standard Time (`IST`, `UTC+05:30`) with `UTC` in brackets; published pages ISO 8601.
 
 **Banned vocabulary:** "contract" and "phase". Hierarchy: **Prototype → Milestone → Workstream → Section → Dimension → Batch**; **stages** for lifecycle steps.
 
@@ -46,7 +40,15 @@ Never weaken a rule, add a suppression, or baseline findings to get green. Never
 
 Auto-memory is **disabled**; never write `**/memory/*.md` or any `MEMORY.md`. gstack `/learn` is not used either.
 
-Durable knowledge: rules → standards; style → `SOUL.md` or `core/operating-model.md`; architecture → its page; in-flight state → the spec.
+<!-- oracle-packs:start workflow.memory -->
+**External Notion brain (`https://mcp.notion.com/mcp`):** before planning or editing, read Core Taste, the `Projects` brief for `memory.project`, and the latest `Sessions` row.
+Mid-turn, query `Taste & Craft Playbooks` or Architecture Decision Records (`Decisions (ADRs)`) on demand, log repeated corrections as `Candidate`, and write one `Sessions` row at close.
+
+If Notion Model Context Protocol (`MCP`) is unreachable, declare `unverified: Notion MCP unavailable`, keep the fallback defaults in `standards/memory.md`, and print the handoff in chat.
+See `standards/memory.md` and `docs/MEMORY.md`.
+<!-- oracle-packs:end -->
+
+Durable knowledge: rules → standards; architecture → its page; in-flight state → the spec.
 Never store lessons in generated instructions or managed consumer copies.
 
 ---
@@ -105,13 +107,13 @@ One worktree per active stream; stay inside it. A new spec mid-stream → ask be
 
 **Rules are standards.** Each standard declares its rules (Applies to · Checked by · Bad · Good · Why). Read the standards for the files you touch before editing; `orly-standards-reviewer` judges the diff against the same standards before the Pull Request (PR). The index at the end of this file lists them.
 
-**Skills hold the steps:** `orly-spec` (idea → reviewed spec), `orly-build` (open the stream, build Section by Section), `orly-ship` (review, close, `orly gate pr`, PR, babysit, land). Outside Claude Code, gstack skills carry a `gstack-` prefix (`/review` is `gstack-review` in Codex).
+**Skills hold the steps:** `orly-spec` (idea → spec), `orly-build` (build Sections), `orly-ship` (review, `orly gate pr`, PR, babysit, land), and `orly-burst` (paid lanes). Outside Claude Code, gstack skills carry a `gstack-` prefix (`/review` is `gstack-review` in Codex).
 
 **Show skill progress.** At each stage's start, name the skill, stage, state and current action in a few lines. At its end, report the evidenced outcome or blocker and the next action.
 
 Stage states are `not started`, `in progress`, `blocked` and `done`; specs use `DONE`. Checks retain their exact passed, failed, skipped or not-run outcomes. Never call unrun work done.
 
-**`orly doctor` proves the setup:** the installed rules match `.orly/orly.json`, and every agent runtime on the machine has gstack and the Elephant-Goldfish Model (EGM). A skill stops while it is red.
+**`orly doctor` proves the setup:** installed rules match `.orly/orly.json`, and `memory.project` is set when `workflow.memory` is active. Claude Code and Codex need gstack and the Elephant-Goldfish Model (EGM); Antigravity does not. A skill stops while it is red.
 
 **🚦 Gate-flag triage.** A gate fires → never silence it. **Mechanical** fix (format, lint autofix, split, dead code): apply it, say so in one line. **Judgment** (design call, weakened guarantee, security, possible false positive): stop and ask — 📟 flagged (symbol·file·line) · 🔦 fix scope · 📈 gain · 💥 if not fixed · ☠️ my call.
 
@@ -124,7 +126,7 @@ Stage states are `not started`, `in progress`, `blocked` and `done`; specs use `
 
 **Anchor invariant — `orly gate` proves the boundary.** No PR opens unless every `orly gate pr` criterion is green or carries a user-recorded `Orly-Override` trailer. `orly gate pr` is the command CHORE(close) runs; a push is never proof that tests ran.
 
-`work` runs the declared `conform` at commit. `verify` runs documentation checks and non-test `verify.*` commands at push. `pr` checks branch shape, the upstream revision, documentation and every declared `verify.*` command.
+`work` runs the declared `conform` at commit. `verify` runs documentation checks and non-test `verify.*` commands at push. `pr` checks branch shape, clean tree, the upstream revision, documentation, `coupled` paths, `tests.proven` and every declared `verify.*` command.
 
 Inspect prerequisites first and report unrun commands. Reuse requires explicit opt-in and current hermetic evidence.
 

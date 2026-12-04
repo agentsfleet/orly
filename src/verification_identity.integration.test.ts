@@ -121,7 +121,7 @@ test("engine sources and executable bytes invalidate matching version output", a
   }
   request.engineRoot = engine;
   const original = binding(request);
-  writeFileSync(join(engine, "SOUL.md"), "Changed registered guidance.");
+  writeFileSync(join(engine, "core/operating-model.md"), "Changed registered guidance.");
   expect(binding(request)).not.toBe(original);
   const directory = join(request.root, "extra-input");
   mkdirSync(directory);

@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { git } from "../git_env";
-import { OrlyError } from "../model";
+import { hashContent, OrlyError } from "../model";
 
 // The host, path and home-relative account own snapshots. A slug can collide through
 // punctuation, truncation or another host, and must never authorize pruning.
@@ -16,7 +16,7 @@ export function repositoryIdentity(root: string): string {
     source = `local:${realpathSync(common.stdout.toString().trim())}`;
   }
   // 96 bits plus timestamp and random suffix keep provider names below 64 characters.
-  return new Bun.CryptoHasher("sha256").update(source).digest("hex").slice(0, 24);
+  return hashContent(source).slice(0, 24);
 }
 
 function remoteIdentity(remote: string, root: string): string {

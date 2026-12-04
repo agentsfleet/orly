@@ -6,8 +6,8 @@ import { messageOf, OrlyError } from "../model";
 import { machineDeadline, pause, until } from "./process";
 import { done, failed, ongoing } from "./progress";
 import { MAX_DEADLINE_MINUTES } from "./settings";
-import { E2eApi, E2eRequestFailed } from "./tir";
-import { MINUTE_MS, runBegan, runTail } from "./types";
+import { E2eApi } from "./tir";
+import { HttpStatusError, MINUTE_MS, runBegan, runTail } from "./types";
 
 // TIR caps a key label at 50 characters. A run id ends in its 14-digit stamp
 // and 4-character suffix, which keep labels unique, so the ref part is cut.
@@ -118,7 +118,7 @@ export class E2eNodes implements CloudProvider {
     } catch (error) {
       // A request that failed after reaching TIR may still have made the VM;
       // finish looks for it by name, then deletes the script it held.
-      if (!(error instanceof E2eRequestFailed && error.status < SERVER_ERROR)) this.#unconfirmed.add(name);
+      if (!(error instanceof HttpStatusError && error.status < SERVER_ERROR)) this.#unconfirmed.add(name);
       throw error;
     }
     this.#scripts.set(id, script);
@@ -187,11 +187,11 @@ export class E2eNodes implements CloudProvider {
   // VM is going.
   async #deleteVm(id: string): Promise<void> {
     await this.#api.deleteVm(id).catch((error: unknown) => {
-      if (!(error instanceof E2eRequestFailed && (error.status === ALREADY_DELETING || error.status === NOT_FOUND))) throw error;
+      if (!(error instanceof HttpStatusError && (error.status === ALREADY_DELETING || error.status === NOT_FOUND))) throw error;
     });
     const timing = { deadline: Date.now() + CLEANUP_MS, signal: new AbortController().signal, pollMs: this.#settings.pollMs };
     await until(`VM ${id} to delete`, () => this.#api.vm(id).then(() => undefined, (error: unknown) => {
-      if (error instanceof E2eRequestFailed && error.status === NOT_FOUND) return true;
+      if (error instanceof HttpStatusError && error.status === NOT_FOUND) return true;
       throw error;
     }), timing);
   }
@@ -221,7 +221,7 @@ export class E2eNodes implements CloudProvider {
     if (!group) return;
     const never = new AbortController().signal;
     const deleted = () => this.#api.deleteSecurityGroup(group).then(() => true, (error: unknown) => {
-      if (error instanceof E2eRequestFailed && IN_USE.has(error.status)) return undefined;
+      if (error instanceof HttpStatusError && IN_USE.has(error.status)) return undefined;
       return goneIsDeleted(error).then(() => true);
     });
     await until(`security group ${group} to delete`, deleted, { deadline: Date.now() + CLEANUP_MS, signal: never, pollMs: this.#settings.pollMs })
@@ -254,7 +254,7 @@ export class E2eNodes implements CloudProvider {
     for (const script of listed.filter((candidate) => candidate.name.startsWith(mine) || orphaned(candidate.name))) {
       await this.#api.deleteStartScript(script.id).catch(goneIsDeleted)
         .then(() => run.write(done(`deleted TIR start script ${script.id} (${script.name})`)))
-        .catch((error: unknown) => run.write(error instanceof E2eRequestFailed && IN_USE.has(error.status)
+        .catch((error: unknown) => run.write(error instanceof HttpStatusError && IN_USE.has(error.status)
           ? ongoing(`TIR start script ${script.id} (${script.name}) is still used by a VM; it goes with that VM, or at a later run's teardown`)
           : failed(`could not delete TIR start script ${script.id} (${script.name}): ${messageOf(error)}; delete it by hand`)));
     }
@@ -292,7 +292,7 @@ export class E2eNodes implements CloudProvider {
 
 // A delete TIR retried after its first attempt took effect answers 404.
 async function goneIsDeleted(error: unknown): Promise<void> {
-  if (!(error instanceof E2eRequestFailed && error.status === NOT_FOUND)) throw error;
+  if (!(error instanceof HttpStatusError && error.status === NOT_FOUND)) throw error;
 }
 
 function toSnapshot(snapshot: VmSnapshot): Snapshot {

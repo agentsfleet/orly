@@ -16,16 +16,22 @@ const EGM_PLUGIN = "egm@egm";
 const CLAUDE_DIRECTORY = ".claude";
 const CODEX_DIRECTORY = ".codex";
 const CODEX_HOME = "CODEX_HOME";
+const ANTIGRAVITY_DIRECTORY = [".gemini", "antigravity"];
+const ANTIGRAVITY_HOME = "ANTIGRAVITY_HOME";
 const CLAUDE_PLUGIN_RECORD = ["plugins", "installed_plugins.json"];
 const CODEX_EGM_CACHE = ["plugins", "cache", "egm", "egm"];
 const GITHUB_REPOSITORY = /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/;
 
 export type HelperSources = { gstack: string; egm: string };
-type HelperHomes = { home: string; codexHome: string };
+type HelperHomes = { home: string; codexHome: string; antigravityHome?: string };
 
 export function defaultHomes(): HelperHomes {
   const home = homedir();
-  return { home, codexHome: Bun.env[CODEX_HOME] || join(home, CODEX_DIRECTORY) };
+  return {
+    home,
+    codexHome: Bun.env[CODEX_HOME] || join(home, CODEX_DIRECTORY),
+    antigravityHome: Bun.env[ANTIGRAVITY_HOME] || join(home, ...ANTIGRAVITY_DIRECTORY),
+  };
 }
 
 export function helperSources(registry: JsonObject): HelperSources {
@@ -44,6 +50,11 @@ export function agentRuntimes(homes: HelperHomes): string[] {
     ...(existsSync(join(homes.home, CLAUDE_DIRECTORY)) ? [CLAUDE_CODE] : []),
     ...(existsSync(homes.codexHome) ? [CODEX] : []),
   ];
+}
+
+export function antigravityPresent(homes: HelperHomes): boolean {
+  const directory = homes.antigravityHome ?? join(homes.home, ...ANTIGRAVITY_DIRECTORY);
+  return existsSync(directory);
 }
 
 export function missingHelpers(sources: HelperSources, homes: HelperHomes): string[] {
