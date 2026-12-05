@@ -1,4 +1,4 @@
-import type { _InstanceType, DescribeImagesCommandInput, ResourceType } from "@aws-sdk/client-ec2";
+import type { _InstanceType, DescribeImagesCommandInput, Image as AwsImage, ResourceType } from "@aws-sdk/client-ec2";
 import type { BurstSettings } from "./settings";
 import type { BurstRun, CloudProvider, Image, Job, Machine, Snapshot, SnapshotScope } from "./types";
 
@@ -9,7 +9,7 @@ import {
 } from "@aws-sdk/client-ec2";
 import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 
-import { messageOf, OrlyError } from "../model";
+import { hashContent, messageOf, OrlyError } from "../model";
 import { done, failed, ongoing } from "./progress";
 import { machineDeadline, pause, until } from "./process";
 import { IPV4 } from "./types";
@@ -150,10 +150,8 @@ export class AwsSpot implements CloudProvider {
     for (;;) {
       const image = (await this.#ec2.send(new DescribeImagesCommand({ ImageIds: [id] }), { abortSignal: run.signal }).catch(notYet))?.Images?.[0];
       if (image?.State === "available") {
-        const [snapshot] = await this.#images({ ImageIds: [id] }, run.signal);
-        if (!snapshot) throw new OrlyError(`image ${id} is not visible after it became available`);
         run.write(done(`saved image ${id}`));
-        return snapshot;
+        return toSnapshot(image);
       }
       if (FAILED_IMAGE_STATES.has(image?.State ?? "")) throw new OrlyError(`image ${id} is ${image?.State}: ${image?.StateReason?.Message ?? "AWS gave no reason"}`);
       if (Date.now() >= job.deadline) return { id, name, sizeGb: undefined, parts: [], ready: false };
@@ -217,7 +215,7 @@ export class AwsSpot implements CloudProvider {
       TagSpecifications: [{ ResourceType: "instance", Tags: [{ Key: "owner", Value: "agent" }, { Key: "orly-burst", Value: run.runId }, { Key: "Name", Value: `orly-burst-${job.name}` }] }],
       // The SDK retries a launch whose reply was lost; the token makes the
       // retry return the first launch instead of starting a second machine.
-      ClientToken: new Bun.CryptoHasher("sha256").update(`${run.runId}/${job.name}/${type}`).digest("hex"),
+      ClientToken: hashContent(`${run.runId}/${job.name}/${type}`),
     });
   }
 
@@ -252,12 +250,14 @@ export class AwsSpot implements CloudProvider {
 
   async #images(input: DescribeImagesCommandInput, signal: AbortSignal): Promise<Snapshot[]> {
     const listed = await this.#ec2.send(new DescribeImagesCommand(input), { abortSignal: signal });
-    return (listed.Images ?? []).map((image) => {
-      const volumes = (image.BlockDeviceMappings ?? []).flatMap((device) => device.Ebs ? [device.Ebs] : []);
-      const sizes = volumes.flatMap((volume) => volume.VolumeSize === undefined ? [] : [volume.VolumeSize]);
-      return { id: image.ImageId ?? "", name: image.Name ?? "", sizeGb: sizes.length ? sizes.reduce((sum, size) => sum + size, 0) : undefined, parts: volumes.flatMap((volume) => volume.SnapshotId ? [volume.SnapshotId] : []), ready: true };
-    });
+    return (listed.Images ?? []).map(toSnapshot);
   }
+}
+
+function toSnapshot(image: AwsImage): Snapshot {
+  const volumes = (image.BlockDeviceMappings ?? []).flatMap((device) => device.Ebs ? [device.Ebs] : []);
+  const sizes = volumes.flatMap((volume) => volume.VolumeSize === undefined ? [] : [volume.VolumeSize]);
+  return { id: image.ImageId ?? "", name: image.Name ?? "", sizeGb: sizes.length ? sizes.reduce((sum, size) => sum + size, 0) : undefined, parts: volumes.flatMap((volume) => volume.SnapshotId ? [volume.SnapshotId] : []), ready: true };
 }
 
 function isInstanceType(type: string): type is _InstanceType {

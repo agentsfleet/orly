@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { run as runSupervisor, stopOwnedGroup } from "./command_process";
+import { runCommand, runCommandGroup } from "./command_runner";
 import { cleanupTemporaryDirectories, ROOT, temporaryDirectory } from "./gates_test_support";
 import { UNSCOPED_ENVIRONMENT } from "./git_env";
 
@@ -107,3 +109,45 @@ test.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)("supervisor %s stops its own
     await supervisor.exited;
   }
 }, TEST_TIMEOUT_MS);
+
+test("run captures stdout/stderr, invocation errors, deadlines, output limits, and stopOwnedGroup guards", async () => {
+  const okDir = temporaryDirectory();
+  const ok = await runSupervisor({
+    command: [process.execPath, "-e", "console.log('hi'); console.error('err')"],
+    limits: { timeout_ms: 5_000, output_bytes: 4096 },
+    receipt: okDir,
+    parent_pid: process.pid,
+  });
+  expect(ok.exit_code).toBe(0);
+  expect(ok.output_bytes).toBeGreaterThan(0);
+
+  const missing = await runSupervisor({
+    command: ["/nonexistent/orly-binary-12345"],
+    limits: { timeout_ms: 5_000, output_bytes: 4096 },
+    receipt: temporaryDirectory(),
+    parent_pid: process.pid,
+  });
+  expect(missing.failure_kind).toBe("invocation");
+
+  const timedOut = await runSupervisor({
+    command: [process.execPath, "-e", "await Bun.sleep(5000)"],
+    limits: { timeout_ms: 80, output_bytes: 4096 },
+    receipt: temporaryDirectory(),
+    parent_pid: process.pid,
+  });
+  expect(timedOut.failure).toBe("deadline exceeded");
+
+  const capped = await runSupervisor({
+    command: [process.execPath, "-e", "console.log('x'.repeat(2048))"],
+    limits: { timeout_ms: 5_000, output_bytes: 64 },
+    receipt: temporaryDirectory(),
+    parent_pid: process.pid,
+  });
+  expect(capped.failure).toBe("output limit exceeded");
+
+  expect(() => stopOwnedGroup(0)).toThrow("invalid owned process group");
+  expect(() => stopOwnedGroup(-1)).toThrow("invalid owned process group");
+  expect(() => stopOwnedGroup(999_999_999)).not.toThrow();
+  expect(runCommandGroup(okDir, [], { timeout_ms: 1000, output_bytes: 1024 }).status).toBe("blocked");
+  expect(runCommand(okDir, [process.execPath, "-e", "process.exit(0)"]).ok).toBeTrue();
+});

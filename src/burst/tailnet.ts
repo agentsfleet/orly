@@ -5,10 +5,10 @@ import type { KyInstance } from "ky";
 import ky, { isHTTPError } from "ky";
 import { z } from "zod";
 
-import { OrlyError } from "../model";
+import { messageOf, OrlyError } from "../model";
 import { captureProcess, until } from "./process";
 import { required } from "./settings";
-import { IPV4 } from "./types";
+import { HttpStatusError, IPV4 } from "./types";
 
 // One single-use key a machine joins the tailnet with. `secret` is the key
 // itself: it reaches the machine only inside its boot script, which goes to
@@ -71,7 +71,7 @@ export class Tailnet {
   // anything is rented, then proves the OAuth client with one token.
   async admit(): Promise<string> {
     const status = await this.#status().catch((error: unknown) => {
-      throw new OrlyError(`orly burst reaches its machines over Tailscale, and this machine's \`tailscale status\` failed: ${error instanceof Error ? error.message : String(error)}; install Tailscale and join a tailnet (${DOCS})`);
+      throw new OrlyError(`orly burst reaches its machines over Tailscale, and this machine's \`tailscale status\` failed: ${messageOf(error)}; install Tailscale and join a tailnet (${DOCS})`);
     });
     if (status.BackendState !== "Running" || status.Self?.Online !== true) {
       throw new OrlyError(`orly burst reaches its machines over Tailscale, and this machine is not on a tailnet (Tailscale reports ${status.BackendState}${status.Self?.Online === false ? ", offline" : ""}); run \`tailscale up\` (${DOCS})`);
@@ -94,7 +94,7 @@ export class Tailnet {
   // Cleanup takes no cancellation: it is what a cancellation runs.
   async revoke(key: AuthKey): Promise<void> {
     await this.#request("DELETE", `tailnet/-/keys/${encodeURIComponent(key.id)}`).catch((error: unknown) => {
-      if (!(error instanceof TailscaleRequestFailed && error.status === NOT_FOUND)) throw error;
+      if (!(error instanceof HttpStatusError && error.status === NOT_FOUND)) throw error;
     });
   }
 
@@ -154,18 +154,9 @@ export class Tailnet {
       const text = await (await this.#http(path, { method, ...options })).text();
       return text ? JSON.parse(text) : {};
     } catch (error) {
-      if (isHTTPError(error)) throw new TailscaleRequestFailed(`Tailscale ${method} /api/v2/${path} answered ${error.response.status}: ${tailscaleMessage(error.data)}`, error.response.status);
+      if (isHTTPError(error)) throw new HttpStatusError(`Tailscale ${method} /api/v2/${path} answered ${error.response.status}: ${tailscaleMessage(error.data)}`, error.response.status);
       throw error;
     }
-  }
-}
-
-class TailscaleRequestFailed extends OrlyError {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
   }
 }
 

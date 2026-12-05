@@ -31,7 +31,7 @@ function binding(request: IdentityRequest): string {
 test.each(["configuration", "argv", "limits", "toolchain", "base"])("changed_verification_inputs_invalidate_reuse: %s", async (kind) => {
   const request = await requestFixture();
   const original = binding(request);
-  if (kind === "configuration") request.config.orly_version = "0.1.0";
+  if (kind === "configuration") request.config.packs = ["language.rust"];
   else if (kind === "argv") request.invocations = [[process.execPath, "verify-fixture.ts", "extra"]];
   else if (kind === "limits") request.limits = { ...request.limits, timeout_ms: request.limits.timeout_ms + 1 };
   else if (kind === "toolchain") request.policy.toolchain = [[process.execPath, "-e", "console.log('changed toolchain identity')"]];
@@ -121,7 +121,7 @@ test("engine sources and executable bytes invalidate matching version output", a
   }
   request.engineRoot = engine;
   const original = binding(request);
-  writeFileSync(join(engine, "SOUL.md"), "Changed registered guidance.");
+  writeFileSync(join(engine, "core/operating-model.md"), "Changed registered guidance.");
   expect(binding(request)).not.toBe(original);
   const directory = join(request.root, "extra-input");
   mkdirSync(directory);

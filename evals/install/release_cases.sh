@@ -109,14 +109,16 @@ install_retired_reference_scope_rejects_active_calls() {
 # cost one command per repository — the property that replaces M01's
 # zero-sync-commit guarantee. Prove it moves a real version forward.
 install_update_repins_across_a_version_bump() {
-  local name="update moves a repository from an older pinned version to the current one"
+  local name="update moves a repository from an older pinned hook version to the current one"
   local pkg repo; pkg="$(packed_root)"; repo="$(mk_repo)"
   if [[ -z "$pkg" ]]; then bad "$name" "npm pack or extract failed"; return; fi
 
-  # Without hooks: the commit below would run a hook pinned to an unpublished version.
+  # Without hooks first so the fixture commit does not run an unpublished bunx hook.
   run_packed "$pkg" "$repo" init --no-hooks >/dev/null
+  if grep -q '"orly_version"' "$repo/.orly/orly.json"; then
+    bad "$name" "orly_version should not be written into .orly/orly.json"; return
+  fi
   git -C "$repo" add -A && git -C "$repo" commit -qm "orly init" >/dev/null
-  local before; before="$(python3 -c "import json;print(json.load(open('$repo/.orly/orly.json'))['orly_version'])")"
 
   local copy; copy="$(mk_sandbox)"
   cp -R "$pkg" "$copy/package"
@@ -134,10 +136,9 @@ PY
   printf '\n<!-- eval: newer engine content -->\n' >> "$pkg/standards/languages/rust.md"
 
   local out; out="$(run_packed "$pkg" "$repo" update)"
-  local after; after="$(python3 -c "import json;print(json.load(open('$repo/.orly/orly.json'))['orly_version'])")"
+  local after; after="$(grep -oE '@agentsfleet/orly@[^ ]+' "$repo/.orly/hooks/pre-commit")"
 
-  if [[ "$before" == "$after" ]]; then bad "$name" "lock still pinned to $before after update"; return; fi
-  if [[ "$after" != "0.4.1-test" ]]; then bad "$name" "lock repinned to '$after', not the newer engine"; return; fi
+  if [[ "$after" != "@agentsfleet/orly@0.4.1-test" ]]; then bad "$name" "hook pinned to '$after', not the newer engine"; return; fi
   if ! grep -q "eval: newer engine content" "$repo/.orly/standards/languages/rust.md"; then
     bad "$name" "update did not propagate the changed file"; return
   fi
@@ -192,18 +193,90 @@ install_ci_workflow_gates_on_a_real_defect() {
   leaked="$(grep -E '/Users/|~/Projects' "$workflow" || true)"
   if [[ -n "$leaked" ]]; then bad "$name" "workflow names a developer-only path: $leaked"; return; fi
 
-  # The workflow's own command, run against a tree with AGENTS.md staled out —
-  # the same failure a stale render on any branch would trip in CI.
+  # Run `bin/orly verify` (the deterministic conform gate inside `make audit`)
+  # against a tree with AGENTS.md staled out — proving the exact check catches
+  # render drift without duplicating the full 2-minute unit suite inside evals.
   local sb; sb="$(mk_sandbox)"
   cp -R "$ROOT"/. "$sb/repo" 2>/dev/null
   rm -rf "$sb/repo/.git"
   printf 'stale\n' >> "$sb/repo/AGENTS.md"
   local out code
-  out="$(cd "$sb/repo" && make audit 2>&1)"; code=$?
-  if [[ "$code" -eq 0 ]]; then bad "$name" "make audit did not catch the seeded staleness"; return; fi
+  out="$(cd "$sb/repo" && ./bin/orly verify 2>&1)"; code=$?
+  if [[ "$code" -eq 0 ]]; then bad "$name" "orly verify did not catch the seeded staleness"; return; fi
   if [[ "$out" != *"stale"* && "$out" != *"REGRESSION"* ]]; then
     bad "$name" "failure did not name the staleness: ${out: -200}"; return
   fi
+  ok "$name"
+}
+
+install_workflow_memory_wires_notion_and_doctor_gate() {
+  local name="workflow.memory installs memory docs and doctor enforces memory.project"
+  local pkg repo; pkg="$(packed_root)"; repo="$(mk_repo)"
+  if [[ -z "$pkg" ]]; then bad "$name" "bun pack or extract failed"; return; fi
+
+  printf 'test:\n\t@true\n' > "$repo/Makefile"
+  run_packed "$pkg" "$repo" init --no-hooks --with workflow.memory >/dev/null
+  [[ -f "$repo/.orly/standards/memory.md" ]] || { bad "$name" "standards/memory.md missing"; return; }
+  [[ -f "$repo/.orly/docs/MEMORY.md" ]] || { bad "$name" "docs/MEMORY.md missing"; return; }
+
+  local out code
+  out="$(run_packed "$pkg" "$repo" doctor 2>&1)"; code=$?
+  if [[ "$code" -eq 0 || "$out" != *"memory.project"* ]]; then
+    bad "$name" "doctor did not enforce memory.project: $out"; return
+  fi
+
+  python3 - "$repo/.orly/orly.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["memory"] = {"project": "eval-demo"}
+json.dump(d, open(p, "w"), indent=2)
+PY
+  out="$(run_packed "$pkg" "$repo" doctor 2>&1)"; code=$?
+  if [[ "$code" -ne 0 ]]; then bad "$name" "doctor failed after setting memory.project: $out"; return; fi
+  ok "$name"
+}
+
+install_deterministic_spec_rules_and_review_gates_work_from_tarball() {
+  local name="packed tarball runs rules routing, review receipts, and gate spec end to end"
+  local pkg repo; pkg="$(packed_root)"; repo="$(mk_repo)"
+  if [[ -z "$pkg" ]]; then bad "$name" "bun pack or extract failed"; return; fi
+
+  run_packed "$pkg" "$repo" init --no-hooks >/dev/null
+  mkdir -p "$repo/docs/v2/pending"
+  cat > "$repo/docs/v2/pending/M1_001.md" <<'EOF'
+# M1_001: Eval spec
+
+## Read First
+1. `src/lib.rs`
+
+## Files Changed
+| File | Action | Why |
+|------|--------|-----|
+| `src/lib.rs` | EDIT | sample |
+
+## Sections
+### §1 — Core
+- **Dimension 1.1** — works → Test `works_ok`
+
+## Failure Modes
+| Mode | Cause | Test |
+|------|-------|------|
+| Empty | bad | `rejects_empty` |
+EOF
+
+  local out code
+  out="$(run_packed "$pkg" "$repo" rules --spec docs/v2/pending/M1_001.md --json 2>&1)"; code=$?
+  if [[ "$code" -ne 0 || "$out" != *"languages/rust.md"* ]]; then
+    bad "$name" "rules routing failed: $out"; return
+  fi
+
+  printf '{"rules_checked":["SPEC-DIM"],"findings":[]}\n' > "$repo/review.json"
+  out="$(run_packed "$pkg" "$repo" review --spec docs/v2/pending/M1_001.md --input review.json 2>&1)"; code=$?
+  if [[ "$code" -ne 0 ]]; then bad "$name" "review receipt failed: $out"; return; fi
+
+  out="$(run_packed "$pkg" "$repo" gate spec docs/v2/pending/M1_001.md --require-review 2>&1)"; code=$?
+  if [[ "$code" -ne 0 ]]; then bad "$name" "gate spec failed: $out"; return; fi
   ok "$name"
 }
 

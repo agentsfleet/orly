@@ -51,12 +51,7 @@ print the result lines and what was deleted.
 
 - Never print a credential, pass one as a command-line argument, or write one
   to a file.
-- `burst.secrets` holds `op://` references, read on the caller. A value
-  reaches the machine only over the SSH session's standard input, and never
-  reaches a snapshot.
-- AWS credentials come from the caller's `aws` configuration or the job's
-  login step. E2E needs a TIR API token's `E2E_API_KEY`, `E2E_AUTH_TOKEN` and
-  `E2E_PROJECT_ID`; MyAccount keys do not work.
-- Tailscale needs `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_CLIENT_SECRET`, an OAuth
-  trust credential whose only tag is `tag:orly-burst`. Never pair it with a
-  CI credential's tags.
+- `burst.secrets` holds `op://` references read on the caller; values reach the
+  machine only over SSH standard input and never enter a snapshot.
+- Provider and Tailscale credential setup (AWS, E2E Networks TIR, and
+  `tag:orly-burst` OAuth) lives in `docs/BURST.md`.

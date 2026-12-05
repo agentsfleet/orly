@@ -45,6 +45,8 @@ describe("selectPacks", () => {
 
     expect(selectPacks(model, root, [])).not.toContain("persona.indy");
     expect(selectPacks(model, root, ["persona.indy"])).toContain("persona.indy");
+    expect(selectPacks(model, root, [])).not.toContain("workflow.memory");
+    expect(selectPacks(model, root, ["workflow.memory"])).toContain("workflow.memory");
   });
 
   test("an unknown pack in the config is named, not silently dropped", async () => {
@@ -226,20 +228,18 @@ describe("writeConfig", () => {
     const root = scratch();
     const mine = {
       schema_version: 1,
-      orly_version: "0.3.0",
       packs: ["persona.indy"],
       commands: { conform: [["make", "audit"]] },
       surfaces: { user: ["src/"], docs: ["docs/"] },
       managed: ["AGENTS.md"],
     };
     await writeConfig(root, mine);
-    await writeConfig(root, { ...(await readConfig(root))!, orly_version: "0.4.0", managed: [".orly/standards/languages/rust.md", "AGENTS.md"] });
+    await writeConfig(root, { ...(await readConfig(root))!, managed: [".orly/standards/languages/rust.md", "AGENTS.md"] });
 
     const after = await readConfig(root);
     expect(after?.packs).toEqual(["persona.indy"]);
     expect(after?.commands).toEqual({ conform: [["make", "audit"]] });
     expect(after?.surfaces).toEqual({ user: ["src/"], docs: ["docs/"] });
-    expect(after?.orly_version).toBe("0.4.0");
     expect(after?.managed).toEqual([".orly/standards/languages/rust.md", "AGENTS.md"]);
   });
 

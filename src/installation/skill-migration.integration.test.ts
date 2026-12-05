@@ -135,8 +135,7 @@ async function oldInstallation() {
   const config = await readConfig(root);
   if (!config) throw new Error("fixture installation is missing configuration");
   config.managed.push(OLD);
-  config.orly_version = "0.42.0";
-  writeFileSync(join(root, CONFIG_PATH), JSON.stringify(config));
+  writeFileSync(join(root, CONFIG_PATH), JSON.stringify({ ...config, orly_version: "0.42.0" }));
   git(root, "add", ".");
   git(root, "commit", "-qm", "test: private skill installation");
   return { root, model, options };

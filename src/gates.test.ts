@@ -34,10 +34,13 @@ describe("gate groups", () => {
     const project = newSpecRepository();
     const model = await modelFor(project);
 
-    expect(names(runGate(model, project, "work"))).toEqual(["cmd.conform", "repo.config"]);
+    expect(names(runGate(model, project, "spec", false, false, { specPath: "docs/v1/active/M99_001_P2_CLI_FIXTURE.md" }))).toEqual([
+      "review.receipt", "spec.structure",
+    ]);
+    expect(names(runGate(model, project, "work"))).toEqual(["cmd.conform", "repo.config", "spec.scope", "triggers.decided"]);
     expect(names(runGate(model, project, "verify"))).toEqual(["docs.language", "repo.config"]);
     expect(names(runGate(model, project, "pr"))).toEqual([
-      "cmd.verify.unit", "docs.language", "docs.updated", "git.base", "git.branch", "git.pushed", "git.tree", "paths.coupled", "repo.config", "tests.proven",
+      "cmd.verify.unit", "docs.language", "docs.updated", "git.base", "git.branch", "git.pushed", "git.tree", "paths.coupled", "repo.config", "review.receipt", "spec.scope", "tests.proven", "triggers.decided",
     ]);
   });
 

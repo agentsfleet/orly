@@ -1,16 +1,13 @@
-import type { Coupling } from "./config_validation";
-import type { JsonObject } from "./model";
+import type { Coupling, SurfacesConfig } from "./config_validation";
 
-import { isObject, OrlyError, stringArray } from "./model";
-import { gitOutput } from "./git_env";
+import { OrlyError } from "./model";
+import { gitOutput, gitPaths } from "./git_env";
 
 export const DEFAULT_BRANCHES = ["main", "master"];
 const ORIGIN_PREFIX = "origin/";
-const SURFACES_FIELD = "surfaces";
-const USER_FIELD = "user";
-const DOCS_FIELD = "docs";
+const REMOTE_HEAD_PREFIX = "refs/remotes/origin/";
 const SPEC_TREE = /^docs\/v\d+(?:\.\d+)*\//;
-const TEST_PATH = /(^|\/)tests?\/|\.test\.|_test\.|\.spec\./;
+export const TEST_PATH = /(^|\/)tests?\/|\.test\.|_test\.|\.spec\.|(^|\/)test_[^/]*\.py$/;
 const MARKDOWN = /\.(md|mdx)$/;
 // One fixed source-extension set across every repo: handlers (.zig), CLI and
 // UI TypeScript, OpenAPI YAML, scripts. A fixed set keeps the check identical
@@ -19,6 +16,7 @@ const SOURCE_EXTENSIONS = /\.(zig|ts|tsx|js|jsx|mjs|py|rs|go|sh|sql|yaml|yml|jso
 const BUILD_INPUT = /(^|\/)(?:Makefile|GNUmakefile|Dockerfile|Containerfile)(?:\.[^/]+)?$|(^|\/)bin\/[^/.]+$|\.(?:lock|mk)$/;
 
 export type SurfaceReport = {
+  base: string;
   changed: string[];
   code: string[];
   userSurface: string[];
@@ -27,11 +25,14 @@ export type SurfaceReport = {
 
 // Classify the branch diff once per inspection; every criterion reads this
 // report instead of running its own git commands.
-export function classifyBranch(root: string, surfaces: JsonObject | undefined): SurfaceReport {
-  const changed = branchDiff(root);
-  const user = surfacePrefixes(surfaces, USER_FIELD);
-  const docs = surfacePrefixes(surfaces, DOCS_FIELD);
+export function classifyBranch(root: string, surfaces: SurfacesConfig | undefined, mergeBase?: string): SurfaceReport {
+  const base = mergeBase || defaultMergeBase(root);
+  if (!base) throw new OrlyError("comparison base is unavailable; fetch the target branch and its history before verification");
+  const changed = gitPaths(root, ["diff", "--no-ext-diff", "--name-only", "-z", `${base}..HEAD`], true);
+  const user = surfaces?.user ?? [];
+  const docs = surfaces?.docs ?? [];
   return {
+    base,
     changed,
     code: changed.filter(isCode),
     userSurface: changed.filter((path) => isUserSurface(path, user)),
@@ -68,10 +69,10 @@ export function couplingGaps(couplings: Coupling[], changed: string[]): string[]
   });
 }
 
-function branchDiff(root: string): string[] {
-  const base = defaultMergeBase(root);
-  if (!base) throw new OrlyError("comparison base is unavailable; fetch the target branch and its history before verification");
-  return gitOutput(root, ["diff", "--no-ext-diff", "--name-only", "-z", `${base}..HEAD`], true).split("\0").filter(Boolean);
+// The short branch name `refs/remotes/origin/HEAD` points to, or "".
+export function remoteDefaultBranch(root: string): string {
+  const ref = gitOutput(root, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"]);
+  return ref.startsWith(REMOTE_HEAD_PREFIX) ? ref.slice(REMOTE_HEAD_PREFIX.length) : "";
 }
 
 export function defaultMergeBase(root: string): string {
@@ -84,15 +85,10 @@ export function defaultMergeBase(root: string): string {
 
 function defaultBranchCandidates(root: string): string[] {
   const candidates: string[] = [];
-  const head = gitOutput(root, ["rev-parse", "--abbrev-ref", "origin/HEAD"]);
-  if (head.startsWith(ORIGIN_PREFIX)) candidates.push(head);
+  const head = remoteDefaultBranch(root);
+  if (head) candidates.push(`${ORIGIN_PREFIX}${head}`);
   for (const name of DEFAULT_BRANCHES) candidates.push(`${ORIGIN_PREFIX}${name}`, name);
   return candidates;
-}
-
-function surfacePrefixes(surfaces: JsonObject | undefined, field: string): string[] {
-  if (!isObject(surfaces) || !(field in surfaces)) return [];
-  return stringArray(surfaces[field], `${SURFACES_FIELD}.${field}`);
 }
 
 

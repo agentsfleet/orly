@@ -1,8 +1,7 @@
 {
   "schema_version": 1,
   "core_documents": [
-    "core/operating-model.md",
-    "SOUL.md"
+    "core/operating-model.md"
   ],
   "packs": {
     "persona.indy": {
@@ -203,6 +202,19 @@
         }
       ]
     },
+    "workflow.memory": {
+      "extensions": [],
+      "managed_files": [
+        {
+          "source": "standards/memory.md",
+          "target": "standards/memory.md"
+        },
+        {
+          "source": "docs/MEMORY.md",
+          "target": "docs/MEMORY.md"
+        }
+      ]
+    },
     "product.agentsfleet": {
       "extensions": [],
       "managed_files": []
@@ -261,6 +273,14 @@
         {
           "source": "agents/orly-standards-reviewer.md",
           "target": ".claude/agents/orly-standards-reviewer.md"
+        },
+        {
+          "source": "agents/orly-standards-reviewer.md",
+          "target": ".agents/agents/orly-standards-reviewer.md"
+        },
+        {
+          "source": "agents/orly-standards-reviewer.md",
+          "target": ".opencode/agents/orly-standards-reviewer.md"
         }
       ]
     }

@@ -105,7 +105,8 @@ async function recoverInterruptedFixture(stage: string, ordinal: number, install
   expect(await Bun.file(join(repo, AGENTS_FILENAME)).text()).toStartWith(OWNER_RULES.trim());
   expect(await Bun.file(join(repo, OWNER_NOTE)).text()).toBe(UNOWNED_BODY);
   for (const path of [OLD_RULE, OLD_AGENTS, JOURNAL]) expect(await Bun.file(join(repo, path)).exists()).toBe(false);
-  expect((await readConfig(repo))?.orly_version).toBe(VERSION);
+  expect(await Bun.file(join(repo, CONFIG_PATH)).text()).not.toContain("orly_version");
+  expect((await readConfig(repo))?.managed).toContain(CURRENT_RULE);
   expect(hooksPath(repo)).toBe(installHooks ? HOOKS_DIRECTORY : null);
   expect((await install(model, options)).written).toEqual([]);
 }
@@ -120,7 +121,8 @@ async function expectInterruptedState(repo: string, stage: string, ordinal: numb
     else if (file.before === null) expect(await current.exists()).toBe(false);
     else expect(contentDigest(await current.bytes())).toBe(file.before);
   }
-  expect((await Bun.file(join(repo, CONFIG_PATH)).json()).orly_version).toBe(written === writeCount ? VERSION : "0.11.0");
+  const configJson = await Bun.file(join(repo, CONFIG_PATH)).json();
+  expect("orly_version" in configJson).toBe(written !== writeCount);
   for (const [index, path] of [OLD_RULE, OLD_AGENTS].entries()) {
     const deleted = stage === DELETE_STAGE && index <= ordinal;
     expect(await Bun.file(join(repo, path)).exists()).toBe(!deleted);

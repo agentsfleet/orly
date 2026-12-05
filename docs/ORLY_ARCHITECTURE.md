@@ -15,7 +15,7 @@ core/operating-model.md   standards/**   skills/**   agents/**   registry.json
 ```
 
 `orly init` writes the selected packs into the repository and records them in `.orly/orly.json`.
-`orly update` re-materialises at the installed engine version, and `orly doctor` reports drift between the record and the files.
+`orly update` re-materialises at the installed engine version, and `orly doctor` reports missing or Git-ignored managed files.
 A repository needs no orly checkout to read its rules or run its gates; [installed content](architecture/installation.md) lists what is managed.
 
 Copies replaced M01's model of one live checkout linked into every agent home.
@@ -66,7 +66,7 @@ A matching trailer turns a failed criterion into `overridden`; blocked or unrun 
 
 ## Profiles
 
-`.orly/orly.json` holds the repository's packs, commands, limits and diff surfaces:
+`.orly/orly.json` holds the repository's packs, commands, limits, external memory slug and diff surfaces:
 
 ```json
 {
@@ -74,11 +74,14 @@ A matching trailer turns a failed criterion into `overridden`; blocked or unrun 
   "commands": { "conform": [["make", "conform"]], "verify.unit": [["make", "test-unit-all"]] },
   "limits": { "verify.unit": { "timeout_ms": 1800000, "output_bytes": 67108864 } },
   "surfaces": { "user": ["src/", "cli/src/"], "docs": ["docs/"] },
-  "coupled": [{ "when": ["src/wire/"], "then": ["src/wire/VERSION"] }]
+  "coupled": [{ "when": ["src/wire/"], "then": ["src/wire/VERSION"] }],
+  "memory": { "project": "agentsfleet" }
 }
 ```
 
 At least one `verify.*` command is required; documentation repositories can declare only `verify.docs`.
+Repositories that opt into `workflow.memory` declare `memory.project`, which names their row in the external Notion workspace (`docs/MEMORY.md`).
+
 Orly decides when commands run, and the repository owns what they do. Unknown settings and malformed types are refused before any command runs.
 
 Each invocation defaults to 30 minutes and 64 mebibytes of combined output.
@@ -122,7 +125,7 @@ Only a clean tree at the pushed revision accepts evidence, and inputs must not c
 One attempt per worktree holds a private lock, and only the latest attempt can be reused. A failed attempt or one without a valid completion record never falls back to an older pass.
 
 Signed records name the original run revision, whether it carried uncommitted changes, and the revision accepting it.
-Reuse preserves the original output, run time and age; records from before Nov 26, 2026 bind a revision and run fresh.
+Reuse preserves the original output, run time and age; records from before 2026-11-26 bind a revision and run fresh.
 
 An interrupted attempt keeps its lock: after the old workload has stopped, delete the private evidence directory beneath Git metadata and run fresh.
 Records protect local integrity only, not against another process running as the same user.
@@ -142,12 +145,13 @@ Skills announce their stage and state, then report the outcome and next action. 
 Paid burst runs require explicit authorization; missing evidence never authorizes a rental.
 
 The rendered `AGENTS.md` carries only what applies on every turn, and a render test caps it at 16 KiB.
+Personal working notes, owner taste, decisions and session handoffs live in Notion when a repository selects `workflow.memory`, keeping `AGENTS.md` lean.
 
 ## Changing orly
 
 A rule change edits its standard; a new rule takes a new identifier, and `orly verify` proves each identifier has one home.
 Every commit runs `orly gate work`, which runs `orly verify`, and a push runs gitleaks.
-CI runs `make audit`, `make install-evals` and the unit suite with coverage on every pull request.
+CI runs `make audit`, `bun run test:install`, and the unit suite with coverage on every pull request.
 
-`orly doctor` checks that every agent runtime on the machine has gstack and EGM, and prints the install command for a missing one.
-A machine with no agent runtime, such as a CI runner, skips that check. Orly collects no usage telemetry.
+`orly doctor` checks that Claude Code and Codex runtimes have gstack and EGM, detects Antigravity without demanding those plugins, and verifies `memory.project` when `workflow.memory` is active.
+A machine with no agent runtime, such as a CI runner, skips helper checks. Orly collects no usage telemetry.

@@ -88,8 +88,10 @@ function missingFields(block: RuleBlock): RuleField[] {
 function pageFindings(root: string, file: string, text: string): string[] {
   const lines = text.split("\n");
   const count = lineCount(lines);
-  const incomplete = ruleBlocks(text).filter((block) => missingFields(block).length > 0)
-    .map((block) => `${file}:${block.line} ${block.id} lacks ${missingFields(block).join(", ")}`);
+  const incomplete = ruleBlocks(text).flatMap((block) => {
+    const missing = missingFields(block);
+    return missing.length > 0 ? [`${file}:${block.line} ${block.id} lacks ${missing.join(", ")}`] : [];
+  });
   const retired = lines.flatMap((line, index) => RETIRED_STACK.test(line) ? [`${file}:${index + 1} names a retired stack`] : []);
   const long = count > MAX_STANDARD_LINES ? [`${file}: ${count} lines, at most ${MAX_STANDARD_LINES}`] : [];
   const broken = [...text.matchAll(RELATIVE_LINK)].map((match) => match[1] ?? "")

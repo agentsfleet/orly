@@ -1,6 +1,6 @@
+import type { RepoConfig } from "./config";
 import type { RulesModel } from "./model";
 import type { SurfaceReport } from "./surfaces";
-
 
 type CriterionStatus = "passed" | "failed" | "blocked" | "cancelled" | "skipped" | "not_run";
 export type Verdict = { ok: boolean; detail: string; status?: CriterionStatus; override?: string };
@@ -11,6 +11,10 @@ export type CriterionContext = {
   model: RulesModel;
   acceptDirty: boolean;
   reuseVerification?: boolean;
+  requireReview?: boolean;
+  specPath?: string;
+  base?: string;
+  config?: RepoConfig | null;
   surfaces?: SurfaceReport;
 };
 

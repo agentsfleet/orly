@@ -22,8 +22,6 @@ if [[ -t 1 ]]; then G=$'\033[32m'; R=$'\033[31m'; BO=$'\033[1m'; X=$'\033[0m'
 else G=''; R=''; BO=''; X=''; fi
 PASS=0; FAIL=0
 RUN_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/orly-install-evals.XXXXXX")" || exit 1
-NPM_CACHE="$RUN_ROOT/npm-cache"
-mkdir -p "$NPM_CACHE"
 cleanup() { rm -rf "$RUN_ROOT"; }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -40,22 +38,22 @@ mk_sandbox() {
   printf '%s' "$sb"
 }
 
-# The published payload, extracted. Built once and reused: `npm pack` is the
+# The published payload, extracted. Built once and reused: packing is the
 # slowest thing in the suite and its output is identical for every case.
 TARBALL_ROOT="$RUN_ROOT/packed"
 packed_root() {
   if [[ -d "$TARBALL_ROOT/package" ]]; then printf '%s' "$TARBALL_ROOT/package"; return 0; fi
   local sb="$TARBALL_ROOT"
   mkdir -p "$sb"
-  ( cd "$ROOT" && npm_config_cache="$NPM_CACHE" npm pack --pack-destination "$sb" ) >/dev/null 2>&1 || return 1
+  ( cd "$ROOT" && bun pm pack --destination "$sb" --ignore-scripts ) >/dev/null 2>&1 || return 1
   ( cd "$sb" && tar xzf ./*.tgz ) >/dev/null 2>&1 || return 1
   printf '%s' "$sb/package"
 }
 
 # The manifest's file list, one path per line, without unpacking anything.
 packed_paths() {
-  ( cd "$ROOT" && npm_config_cache="$NPM_CACHE" npm pack --dry-run --json 2>/dev/null ) \
-    | grep -oE '"path": *"[^"]+"' | sed -E 's/.*: *"//; s/"$//'
+  ( cd "$ROOT" && bun pm pack --dry-run --ignore-scripts 2>&1 ) \
+    | awk '$1 == "packed" && NF >= 3 { sub(/^packed[[:space:]]+[^[:space:]]+[[:space:]]+/, ""); print }'
 }
 
 # An initialised repository with one commit, so gate criteria that read git
@@ -97,8 +95,8 @@ run_packed() {
   ( cd "$cwd" && env HOME="$cwd/home" PATH="$PATH" bash "$pkg/bin/orly" "$@" 2>&1 )
 }
 
-# Run the installed npm shim rather than the unpacked script. This is the path
-# a user reaches through bunx or npm, so it proves the manifest's bin mapping.
+# Run the installed package bin shim rather than the unpacked script. This is
+# the path a user reaches through bunx, so it proves the manifest's bin mapping.
 run_installed() {
   local pkg="$1" cwd="$2"; shift 2
   local tarball
@@ -106,8 +104,8 @@ run_installed() {
   [[ -n "$tarball" ]] || return 1
   (
     cd "$cwd" &&
-      env HOME="$cwd/home" npm_config_cache="$NPM_CACHE" \
-        npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false "$tarball" >/dev/null 2>&1 &&
+      env HOME="$cwd/home" \
+        bun add --ignore-scripts --no-save "$tarball" >/dev/null 2>&1 &&
       env HOME="$cwd/home" "$cwd/node_modules/.bin/orly" "$@" 2>&1
   )
 }

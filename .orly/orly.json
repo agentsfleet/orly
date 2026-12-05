@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "orly_version": "0.80.0",
   "packs": [
     "domain.auth",
     "domain.changelog",
@@ -18,13 +17,14 @@
     "product.agentsfleet",
     "universal.authoring",
     "workflow.governance",
+    "workflow.memory",
     "workflow.specifications"
   ],
   "commands": {
     "conform": [
       [
-        "make",
-        "conform"
+        "bin/orly",
+        "verify"
       ]
     ],
     "verify.unit": [
@@ -51,6 +51,9 @@
       "README.md",
       "docs/"
     ]
+  },
+  "memory": {
+    "project": "orly"
   },
   "managed": [
     "AGENTS.md"

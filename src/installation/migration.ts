@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { contentDigest, type RepoConfig } from "../config";
 import { git } from "../git_env";
-import { assertWritableInside, OrlyError } from "../model";
+import { assertWritableInside, EXECUTE_BITS, OrlyError } from "../model";
 import type { FileDelete } from "./transaction";
 
 // `git status --porcelain=v1` prints "XY path"; the path starts at column 3.
@@ -20,7 +20,7 @@ export function uncommittedPaths(root: string, paths: string[]): Set<string> {
     if (!path || !existsSync(join(root, path))) continue;
     const stat = lstatSync(join(root, path));
     // core.fileMode=false hides executable edits from status; cleanup cannot.
-    if (stat.isFile() && ((stat.mode & 0o111) !== 0) === (match[1] === "100755")) trackedPaths.add(path);
+    if (stat.isFile() && ((stat.mode & EXECUTE_BITS) !== 0) === (match[1] === "100755")) trackedPaths.add(path);
   }
   const result = git(root, ["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", ...paths]);
   if (result.exitCode !== 0 || result.signalCode) throw new OrlyError(`cannot read git status: ${result.stderr.toString().trim()}`);

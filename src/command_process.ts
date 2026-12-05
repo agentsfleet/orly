@@ -34,7 +34,7 @@ async function capture(stream: ReadableStream<Uint8Array>, file: string, onBytes
   }
 }
 
-async function run(request: Request): Promise<CommandResult> {
+export async function run(request: Request): Promise<CommandResult> {
   const started = performance.now();
   const stdout = join(request.receipt, COMMAND_FILES.stdout);
   const stderr = join(request.receipt, COMMAND_FILES.stderr);

@@ -5,24 +5,47 @@ import { join } from "node:path";
 
 import { CONFIG_PATH, readConfigSync } from "./config";
 import { isObject, isString, OrlyError } from "./model";
+import { activeSpecs } from "./spec_lint";
+import { saveDecision } from "./triggers";
 
-type NoteRequest = { quote: string; context?: string; spec?: string; now: Date };
+export type NoteRequest = {
+  quote: string;
+  context?: string;
+  spec?: string;
+  trigger?: string;
+  adr?: string;
+  now: Date;
+};
 
-const ACTIVE_SPECS = "docs/v*/active/*.md";
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export type NoteResult = { spec?: string; trigger?: string; line: string };
+
 const DISCOVERY = /^#{2}[ \t]+Discovery\b/;
 const HEADING = /^[ \t]{0,3}(#{1,6})[ \t]/;
 const FENCE = /^[ \t]*(`{3,}|~{3,})/;
 const LINE_BREAK = /[\r\n]/;
 
 // Append the owner's verbatim words to the Discovery section of the active
-// spec, in the form the spec standard asks a deferral to carry.
-export async function appendNote(model: RulesModel, root: string, request: NoteRequest): Promise<{ spec: string; line: string }> {
+// spec (and record a signed trigger decision when --trigger is supplied).
+export async function appendNote(model: RulesModel, root: string, request: NoteRequest): Promise<NoteResult> {
   const quote = request.quote.trim();
   if (!quote || LINE_BREAK.test(quote)) throw new OrlyError("a note is one non-empty line: the owner's words, verbatim");
   if (request.context !== undefined && (!request.context.trim() || LINE_BREAK.test(request.context))) throw new OrlyError("--context takes one non-empty line");
+  if (request.trigger !== undefined && (!request.trigger.trim() || LINE_BREAK.test(request.trigger))) throw new OrlyError("--trigger takes one non-empty line");
+  if (request.adr !== undefined && (!request.adr.trim() || LINE_BREAK.test(request.adr))) throw new OrlyError("--adr takes one non-empty line");
+
   const owner = ownerOf(model, root);
-  const spec = request.spec ?? activeSpec(root);
+  const trigger = request.trigger?.trim();
+  const adr = request.adr?.trim();
+  const context = request.context?.trim();
+  const line = formatNoteLine(owner, request.now, quote, context, trigger, adr);
+
+  if (trigger) {
+    saveDecision(root, { trigger, quote, ...(context ? { context } : {}), ...(adr ? { adr } : {}), recorded_at: request.now.getTime() });
+  }
+
+  const spec = resolveSpecPath(root, request.spec, Boolean(trigger));
+  if (!spec) return { ...(trigger ? { trigger } : {}), line };
+
   const path = join(root, spec);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) throw new OrlyError(`${spec} is not a spec file in this repository`);
   const text = readFileSync(path, "utf8");
@@ -30,10 +53,26 @@ export async function appendNote(model: RulesModel, root: string, request: NoteR
   const lines = text.split(/\r?\n/);
   const at = insertionPoint(lines);
   if (at === undefined) throw new OrlyError(`${spec} has no "## Discovery" section; add the template's Discovery section first`);
-  const line = `- > Owner (${owner}, ${stamp(request.now)}): "${quote}"${request.context ? ` — context: ${request.context.trim()}` : ""}`;
   lines.splice(at, 0, line);
   await Bun.write(path, lines.join(newline));
-  return { spec, line };
+  return { spec, ...(trigger ? { trigger } : {}), line };
+}
+
+function formatNoteLine(owner: string, now: Date, quote: string, context?: string, trigger?: string, adr?: string): string {
+  const parts = [`- > Owner (${owner}, ${stampIstUtc(now)}): "${quote}"`];
+  if (trigger) parts.push(`[trigger: ${trigger}]`);
+  if (context) parts.push(`— context: ${context}`);
+  if (adr) parts.push(`(ADR: ${adr})`);
+  return parts.join(" ");
+}
+
+function resolveSpecPath(root: string, explicit: string | undefined, optional: boolean): string | undefined {
+  if (explicit) return explicit;
+  const specs = activeSpecs(root);
+  if (specs.length === 1 && specs[0]) return specs[0];
+  if (optional) return undefined;
+  if (specs.length === 0) throw new OrlyError("no spec is active under docs/v*/active/; name one with --spec <PATH>");
+  throw new OrlyError(`${specs.length} specs are active (${specs.join(", ")}); name one with --spec <PATH>`);
 }
 
 // The owner is named by a persona pack the repository selects, never guessed.
@@ -44,13 +83,6 @@ function ownerOf(model: RulesModel, root: string): string {
     if (isObject(entry) && isString(entry.owner)) return entry.owner;
   }
   throw new OrlyError(`no selected pack names an owner; add a persona pack that names one to packs in ${CONFIG_PATH}`);
-}
-
-function activeSpec(root: string): string {
-  const specs = [...new Bun.Glob(ACTIVE_SPECS).scanSync({ cwd: root, onlyFiles: true })].sort();
-  if (specs.length === 1 && specs[0]) return specs[0];
-  if (specs.length === 0) throw new OrlyError("no spec is active under docs/v*/active/; name one with --spec <PATH>");
-  throw new OrlyError(`${specs.length} specs are active (${specs.join(", ")}); name one with --spec <PATH>`);
 }
 
 // After the last non-blank line of Discovery, which ends at the next heading
@@ -73,7 +105,24 @@ function insertionPoint(lines: string[]): number | undefined {
   return last === undefined ? undefined : last + 1;
 }
 
-function stamp(now: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${MONTHS[now.getMonth()]} ${pad(now.getDate())}, ${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+// Format deterministically as `MMM DD, YYYY: HH:MM AM/PM IST (HH:MM AM/PM UTC)`.
+export function stampIstUtc(now: Date): string {
+  const ist = partsFor(now, "Asia/Kolkata");
+  const utc = partsFor(now, "UTC");
+  return `${ist.month} ${ist.day}, ${ist.year}: ${ist.hour}:${ist.minute} ${ist.period} IST (${utc.hour}:${utc.minute} ${utc.period} UTC)`;
+}
+
+function partsFor(now: Date, timeZone: string): Record<"month" | "day" | "year" | "hour" | "minute" | "period", string> {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone, month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true,
+  });
+  const map = new Map(formatter.formatToParts(now).map((part) => [part.type, part.value]));
+  return {
+    month: map.get("month") ?? "",
+    day: map.get("day") ?? "",
+    year: map.get("year") ?? "",
+    hour: map.get("hour") ?? "",
+    minute: map.get("minute") ?? "",
+    period: (map.get("dayPeriod") ?? "").toUpperCase(),
+  };
 }

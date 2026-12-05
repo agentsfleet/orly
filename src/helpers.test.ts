@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { cleanupTemporaryDirectories, ROOT, temporaryDirectory } from "./gates_test_support";
-import { helperSources, type HelperSources, missingHelpers } from "./helpers";
+import { antigravityPresent, defaultHomes, helperSources, type HelperSources, missingHelpers } from "./helpers";
 import { OrlyError } from "./model";
 
 const SOURCES: HelperSources = {
@@ -102,6 +102,15 @@ describe("helper installs", () => {
     expect(missingHelpers(SOURCES, { home, codexHome: join(home, ".codex") })).toEqual([]);
   });
 
+  test("Antigravity is detected without requiring Claude or Codex plugins", () => {
+    const home = temporaryDirectory();
+    const antigravityHome = join(home, ".gemini", "antigravity");
+    expect(antigravityPresent({ home, codexHome: join(home, ".codex"), antigravityHome })).toBe(false);
+    mkdirSync(antigravityHome, { recursive: true });
+    expect(antigravityPresent({ home, codexHome: join(home, ".codex"), antigravityHome })).toBe(true);
+    expect(missingHelpers(SOURCES, { home, codexHome: join(home, ".codex"), antigravityHome })).toEqual([]);
+  });
+
   test("the registry names the gstack and EGM sources", async () => {
     const registry = await Bun.file(join(ROOT, "registry.json")).json();
     expect(helperSources(registry)).toEqual(SOURCES);
@@ -111,5 +120,12 @@ describe("helper installs", () => {
     const refused = () => helperSources({ helpers: { gstack: {} } });
     expect(refused).toThrow(OrlyError);
     expect(refused).toThrow("registry helpers must name the gstack and egm sources");
+  });
+
+  test("defaultHomes resolves home, codexHome, and antigravityHome", () => {
+    const homes = defaultHomes();
+    expect(homes.home.length).toBeGreaterThan(0);
+    expect(homes.codexHome.length).toBeGreaterThan(0);
+    expect(homes.antigravityHome?.length).toBeGreaterThan(0);
   });
 });

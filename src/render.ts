@@ -1,14 +1,7 @@
 import { lstatSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import {
-  isString,
-  objectArray,
-  objectValue,
-  OrlyError,
-  RulesModel,
-  stringArray,
-} from "./model";
+import { OrlyError, RulesModel, stringArray } from "./model";
 import { renderProfileText } from "./references";
 import { ruleBlocks, STANDARDS_DIRECTORY } from "./standards";
 import { AGENTS_FILENAME, GENERATED_BANNER } from "./loaders";
@@ -77,12 +70,10 @@ export class Renderer {
   }
 
   private selectedStandards(selected: string[]): string[] {
-    const packs = this.model.packs;
     const paths = new Set<string>();
     for (const name of selected) {
-      const pack = objectValue(packs[name], `pack ${name}`);
-      for (const file of objectArray(pack.managed_files, `pack ${name} managed_files`)) {
-        if (isString(file.source) && file.source.startsWith(STANDARDS_PREFIX)) paths.add(file.source);
+      for (const file of this.model.managedFiles(name)) {
+        if (file.source.startsWith(STANDARDS_PREFIX)) paths.add(file.source);
       }
     }
     return [...paths].sort();

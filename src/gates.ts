@@ -13,9 +13,9 @@ export type GateReport = {
   ok: boolean;
 };
 
-export type Override = { criterion: string; reason: string };
+type Override = { criterion: string; reason: string };
 
-const GATE_ORDER = ["work", "verify", "pr"] as const;
+const GATE_ORDER = ["spec", "work", "verify", "pr"] as const;
 
 // Strict trailer shape: "Orly-Override: <criterion> (<reason>)". A trailer
 // that does not parse is not an override — the gate stays red rather than
@@ -28,9 +28,27 @@ const OVERRIDDEN_DETAIL = "overridden";
 // Run one gate: evaluate its criteria fresh from git + the working tree.
 // A red criterion with a matching Orly-Override trailer on the branch is
 // reported as overridden — satisfied, but never plain green.
-export function runGate(model: RulesModel, root: string, gate: GateName, acceptDirty = false, reuseVerification = false): GateReport {
-  const context: CriterionContext = { root, model, acceptDirty, reuseVerification };
-  const overrides = branchOverrides(root);
+export type GateRunOptions = { specPath?: string; requireReview?: boolean };
+
+export function runGate(
+  model: RulesModel,
+  root: string,
+  gate: GateName,
+  acceptDirty = false,
+  reuseVerification = false,
+  options: GateRunOptions = {},
+): GateReport {
+  const base = defaultMergeBase(root);
+  const context: CriterionContext = {
+    root,
+    model,
+    acceptDirty,
+    reuseVerification,
+    ...(options.requireReview ? { requireReview: true } : {}),
+    ...(options.specPath ? { specPath: options.specPath } : {}),
+    ...(base ? { base } : {}),
+  };
+  const overrides = branchOverrides(root, base);
   const criteria = criteriaFor(gate, context);
   const results = criteria.filter((entry) => entry.kind === "check").map((entry) => evaluate(entry, context, overrides));
   let stopped = results.filter((entry) => !entry.ok).map((entry) => entry.name).join(", ");
@@ -79,8 +97,8 @@ export function recordOverride(root: string, criterion: string, reason: string):
 
 // Overrides live in merge-base..HEAD commit bodies, so they are scoped to the
 // branch and cannot leak past the merge.
-export function branchOverrides(root: string): Override[] {
-  const base = defaultMergeBase(root);
+export function branchOverrides(root: string, mergeBase?: string): Override[] {
+  const base = mergeBase ?? defaultMergeBase(root);
   if (!base) return [];
   const overrides: Override[] = [];
   for (const body of gitOutput(root, ["log", "--format=%B%x00", `${base}..HEAD`]).split("\0")) {

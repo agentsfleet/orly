@@ -63,13 +63,13 @@ async function materialise(root: string, layout: Layout, planned: PlannedFile[],
   }
   assertWritableInside(root, CONFIG_PATH, "configuration");
   const hooks = options.installHooks ? { before: hooksPath(root), after: HOOKS_DIRECTORY } : null;
-  const errors = await preflight(root, planned, config, options.force, expected);
+  const errors = preflight(root, planned, config, options.force, expected);
   if (errors.length) return { ok: false, packs, written: [], skipped: [], errors };
   const preservedHooks = options.installHooks ? [] : config.managed.filter((path) => /^\.orly\/hooks\//.test(path));
   const destinations = new Set([...planned.map((file) => file.target), ...preservedHooks]);
   const deletes = migrationDeletes(root, config, destinations);
   const { files: staged, skipped: loaderSkipped } = await stagePlan(root, layout, planned, deletes.map((file) => file.path));
-  const next = { ...config, orly_version: options.orlyVersion, managed: [...destinations] };
+  const next = { ...config, managed: [...destinations] };
   staged.push({ target: CONFIG_PATH, content: Buffer.from(serialiseConfig(next)), mode: MODE_REGULAR });
   const written: string[] = [];
   const skipped: string[] = [...loaderSkipped];
@@ -77,8 +77,9 @@ async function materialise(root: string, layout: Layout, planned: PlannedFile[],
   for (const file of staged) {
     const before = expected.get(file.target) ?? null;
     const current = diskDigest(root, file.target);
-    if (current !== before && current !== contentDigest(file.content)) throw new OrlyError(`installation conflict: ${file.target} changed after planning`);
-    if (before === contentDigest(file.content) && modeLabel(join(root, file.target)) === file.mode) skipped.push(file.target);
+    const digest = contentDigest(file.content);
+    if (current !== before && current !== digest) throw new OrlyError(`installation conflict: ${file.target} changed after planning`);
+    if (before === digest && modeLabel(join(root, file.target)) === file.mode) skipped.push(file.target);
     else written.push(file.target);
     writes.push({ path: file.target, before, content: Buffer.from(file.content).toString("base64"), mode: file.mode === MODE_EXECUTABLE ? MODE_EXECUTABLE : MODE_REGULAR });
   }
@@ -91,7 +92,7 @@ async function materialise(root: string, layout: Layout, planned: PlannedFile[],
 // orly may replace a file only at a path it manages, and only when git holds
 // the current bytes: an uncommitted change would be lost, a committed one shows
 // in the update's diff and stays one revert away.
-async function preflight(root: string, planned: PlannedFile[], config: RepoConfig, force: boolean, expected: Map<string, string | null>): Promise<InstallError[]> {
+function preflight(root: string, planned: PlannedFile[], config: RepoConfig, force: boolean, expected: Map<string, string | null>): InstallError[] {
   const changing: PlannedFile[] = [];
   for (const file of planned) {
     assertWritableInside(root, file.target, MANAGED_KIND);
