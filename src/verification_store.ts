@@ -55,7 +55,7 @@ export function saveProof(root: string, proof: Proof): void {
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
   writeDurable(temporary, JSON.stringify({ payload, signature: signature(payload, signingKey(state)) }));
   renameSync(temporary, path);
-  syncDirectory(parent);
+  syncPath(parent);
 }
 
 // Reading creates nothing: a repository that never recorded a proof keeps no
@@ -76,7 +76,7 @@ export function hasProof(root: string, file: string, test: string): boolean {
 export function beginAttempt(state: string, lane: string): Attempt {
   const parent = join(state, hashContent(lane));
   privateDirectory(parent);
-  syncDirectory(state);
+  syncPath(state);
   const names = readdirSync(parent).sort();
   const supported = names.every((name) => ATTEMPT_NAME.test(name));
   const latest = names.filter((name) => ATTEMPT_NAME.test(name)).at(-1);
@@ -85,8 +85,8 @@ export function beginAttempt(state: string, lane: string): Attempt {
   const id = `${String(sequence).padStart(12, "0")}-${crypto.randomUUID()}`;
   const path = join(parent, id);
   privateDirectory(path);
-  syncDirectory(path);
-  syncDirectory(parent);
+  syncPath(path);
+  syncPath(parent);
   const key = signingKey(state);
   return { path, id, key, ...(supported && latest ? { previous: join(parent, latest) } : {}) };
 }
@@ -96,7 +96,7 @@ export function previousPass(attempt: Attempt, binding: string, maxAge: number):
   try {
     const file = join(attempt.previous, COMPLETE);
     const directory = lstatSync(attempt.previous);
-    if (!directory.isDirectory() || directory.isSymbolicLink() || (directory.mode & 0o077) !== 0) return undefined;
+    if (!directory.isDirectory() || (directory.mode & 0o077) !== 0) return undefined;
     requirePrivateFile(file, MANIFEST_BYTES);
     const record = signedSchema.parse(JSON.parse(readFileSync(file, ENCODING)));
     const payload = record.payload;
@@ -127,7 +127,7 @@ export function completeAttempt(attempt: Attempt, proof: VerificationProof | und
   const temporary = join(attempt.path, "completion.tmp");
   writeDurable(temporary, JSON.stringify({ payload, signature: signature(payload, attempt.key) }));
   renameSync(temporary, join(attempt.path, COMPLETE));
-  syncDirectory(attempt.path);
+  syncPath(attempt.path);
 }
 
 export class VerificationLock {
@@ -178,7 +178,7 @@ function signingKey(state: string): Uint8Array {
   const path = join(state, SIGNING_KEY);
   if (!existsSync(path)) {
     writeDurable(path, crypto.getRandomValues(new Uint8Array(KEY_BYTES)));
-    syncDirectory(state);
+    syncPath(state);
   }
   requirePrivateFile(path, KEY_BYTES);
   const key = readFileSync(path);
@@ -188,16 +188,15 @@ function signingKey(state: string): Uint8Array {
 
 function requirePrivateFile(path: string, maxBytes = DEFAULT_COMMAND_OUTPUT_BYTES): void {
   const stat = lstatSync(path);
-  if (!stat.isFile() || stat.isSymbolicLink() || (stat.mode & 0o077) !== 0 || stat.size > maxBytes) throw new Error("verification record must be a bounded private file");
+  if (!stat.isFile() || (stat.mode & 0o077) !== 0 || stat.size > maxBytes) throw new Error("verification record must be a bounded private file");
 }
 
 function writeDurable(path: string, value: string | Uint8Array): void {
   writeFileSync(path, value, { flag: "wx", mode: 0o600 });
-  const descriptor = openSync(path, "r");
-  try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
+  syncPath(path);
 }
 
-function syncDirectory(path: string): void {
+function syncPath(path: string): void {
   const descriptor = openSync(path, "r");
   try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
 }
@@ -206,5 +205,5 @@ function privateDirectory(path: string): void {
   try { mkdirSync(path, { mode: 0o700 }); }
   catch (error) { if (!hasErrorCode(error, "EEXIST")) throw error; }
   const stat = lstatSync(path);
-  if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.mode & 0o077) !== 0) throw new Error("verification state must be a private directory");
+  if (!stat.isDirectory() || (stat.mode & 0o077) !== 0) throw new Error("verification state must be a private directory");
 }

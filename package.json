@@ -1,6 +1,6 @@
 {
   "name": "@agentsfleet/orly",
-  "version": "0.80.0",
+  "version": "0.95.0",
   "description": "Repository-scoped engineering harness: renders agent rules, materialises the gates that enforce them, and proves the PR boundary — for any coding agent.",
   "license": "MIT",
   "type": "module",
@@ -28,6 +28,7 @@
     "lint",
     "claude",
     "codex",
+    "antigravity",
     "opencode",
     "amp"
   ],
@@ -51,8 +52,7 @@
     "src/",
     "registry.json",
     "AGENTS.md",
-    "llms.txt",
-    "SOUL.md"
+    "llms.txt"
   ],
   "publishConfig": {
     "access": "public"

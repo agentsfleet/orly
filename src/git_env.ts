@@ -36,3 +36,10 @@ export function gitOutput(root: string, args: string[], required = false): strin
   if (required && (result.exitCode !== 0 || result.signalCode)) throw new Error("[ORLY-GIT-001] required Git metadata could not be read");
   return result.exitCode === 0 ? result.stdout.toString().trim() : "";
 }
+
+// Untrimmed NUL-separated paths from `-z` git commands (CODE-GITZ).
+export function gitPaths(root: string, args: string[], required = false): string[] {
+  const result = git(root, args);
+  if (required && (result.exitCode !== 0 || result.signalCode)) throw new Error("[ORLY-GIT-001] required Git metadata could not be read");
+  return result.exitCode === 0 ? result.stdout.toString().split("\0").filter(Boolean) : [];
+}

@@ -27,7 +27,8 @@ const OP_REFERENCE = /^op:\/\/[^/\u0000-\u001f]+\/[^/\u0000-\u001f]+\/[^\u0000-\
 const OWN_CREDENTIALS = /^(?:OP_SERVICE_ACCOUNT_TOKEN$|TS_OAUTH_|E2E_|AWS_)/;
 const invocations = z.array(z.array(nonempty).min(1));
 const LOGIN_USER = /^[a-z_][a-z0-9_-]*$/;
-export const E2E_LOCATIONS = ["Delhi", "Chennai"] as const;
+export const LIVE_VERIFY_LANES = ["verify.integration", "verify.memory"] as const;
+const E2E_LOCATIONS = ["Delhi", "Chennai"] as const;
 // Where each provider's machines run and what they boot. It belongs to the
 // repository, committed beside the lanes and snapshots it shapes, so no shell
 // variable can move a lane to another region or OS unseen.
@@ -45,7 +46,7 @@ const awsPlacement = z.object({
   image: z.string().regex(/^(?:ami-[0-9a-f]{8,17}|resolve:ssm:\/[\w./-]+)$/).optional(),
   user: z.string().regex(LOGIN_USER).optional(),
 }).strict();
-export const burstSchema = z.object({
+const burstSchema = z.object({
   setup: invocations.optional(),
   warm: invocations.optional(),
   secrets: z.record(z.string().regex(ENVIRONMENT_NAME).refine((name) => !OWN_CREDENTIALS.test(name), "must not name OP_SERVICE_ACCOUNT_TOKEN or a TS_OAUTH_, E2E_ or AWS_ variable"), z.string().regex(OP_REFERENCE, "must be an op:// reference")).optional(),
@@ -59,39 +60,55 @@ export const burstSchema = z.object({
 export type BurstConfig = z.infer<typeof burstSchema>;
 // A change under any `when` prefix needs a change under a `then` prefix on the
 // same branch, such as a wire format and the protocol version that names it.
-export const couplingsSchema = z.array(z.object({ when: z.array(input).min(1), then: z.array(input).min(1) }).strict()).min(1);
+const couplingsSchema = z.array(z.object({ when: z.array(input).min(1), then: z.array(input).min(1) }).strict()).min(1);
 export type Coupling = z.infer<typeof couplingsSchema>[number];
-export const reusePoliciesSchema = z.record(nonempty, z.object({
+const reusePoliciesSchema = z.record(nonempty, z.object({
   hermetic: z.literal(true), max_age_ms: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   toolchain: z.array(z.array(nonempty).min(1)).min(1), inputs: z.array(input).default([]),
   tracked_inputs: z.array(trackedInput).min(1).optional(),
 }).strict());
+// Optional diff-surface prefixes: user paths demanding a docs update, and docs paths satisfying it.
+const surfacesSchema = z.object({
+  user: z.array(nonempty).optional(),
+  docs: z.array(nonempty).optional(),
+}).strict();
+export type SurfacesConfig = z.infer<typeof surfacesSchema>;
+const commandsSchema = z.record(nonempty, z.array(z.array(nonempty).min(1)).min(1));
+
+const memorySchema = z.object({
+  project: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "project must be a lowercase slug of 1 to 64 letters, digits or hyphens"),
+}).strict();
+export type MemoryConfig = z.infer<typeof memorySchema>;
 
 const configurationSchema = z.object({
   schema_version: z.literal(SCHEMA_VERSION),
   orly_version: z.string().regex(VERSION_PATTERN).optional(),
   packs: z.array(nonempty).optional(),
-  commands: z.unknown().optional(),
-  surfaces: z.unknown().optional(),
+  commands: commandsSchema.optional(),
+  surfaces: surfacesSchema.optional(),
   coupled: couplingsSchema.optional(),
   managed: z.array(nonempty).optional(),
   limits: z.record(nonempty, commandLimitsSchema).optional(),
   reuse: reusePoliciesSchema.optional(),
   burst: burstSchema.optional(),
+  memory: memorySchema.optional(),
 }).strict().superRefine((config, context) => {
-  const commands = config.commands && typeof config.commands === "object" ? Object.keys(config.commands) : [];
+  const commands = config.commands ? Object.keys(config.commands) : [];
   for (const lane of commands.filter((name) => name.startsWith("burst.") && !BURST_LANE.test(name))) {
     context.addIssue({ code: "custom", path: ["commands", lane], message: "a burst lane is burst.<name>, with 1 to 24 lowercase letters, digits or hyphens" });
   }
   for (const lane of Object.keys(config.reuse ?? {})) {
-    if (!lane.startsWith("verify.") || !config.commands || typeof config.commands !== "object" || !Object.hasOwn(config.commands, lane)) {
+    if (!lane.startsWith("verify.") || !config.commands || !Object.hasOwn(config.commands, lane)) {
       context.addIssue({ code: "custom", path: ["reuse", lane], message: "must name a declared verify command" });
     }
-    if (["verify.integration", "verify.memory"].includes(lane)) context.addIssue({ code: "custom", path: ["reuse", lane], message: "live lanes must run fresh" });
+    if ((LIVE_VERIFY_LANES as readonly string[]).includes(lane)) context.addIssue({ code: "custom", path: ["reuse", lane], message: "live lanes must run fresh" });
   }
 });
 
-export function validateConfiguration(value: JsonObject): void {
+export type ParsedConfiguration = z.infer<typeof configurationSchema>;
+
+export function parseConfiguration(value: JsonObject): ParsedConfiguration {
   const parsed = configurationSchema.safeParse(value);
   if (!parsed.success) throw new OrlyError(`.orly/orly.json invalid repository configuration: ${parsed.error.issues.map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`).join("; ")}`, { cause: parsed.error });
+  return parsed.data;
 }

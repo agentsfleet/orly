@@ -1,7 +1,7 @@
 ---
 type: how-to
 audience: operator
-verified: 2026-11-22
+verified: 2026-12-04
 executable: false
 ---
 
@@ -203,7 +203,7 @@ A machine's own shutdown is the backstop for a caller that died:
 
 ### Costs
 
-E2E uses the owner's planning figures of November 16, 2026: ₹25 per run hour and ₹200 per stored snapshot each month.
+E2E uses the owner's planning figures of 2026-11-16: ₹25 per run hour and ₹200 per stored snapshot each month.
 Both exclude 18% Goods and Services Tax (GST), and E2E bills a started hour as a whole one.
 AWS assumes a 30-minute warm run at $0.30 an hour Spot, and $0.05 per GB each month for a snapshot's disk.
 
@@ -297,7 +297,7 @@ jobs:
         with: {role-to-assume: "<LAUNCHER_ROLE_ARN>", aws-region: ap-south-1}
       - uses: tailscale/github-action@v3
         with: {oauth-client-id: "${{ secrets.TS_CI_OAUTH_CLIENT_ID }}", oauth-secret: "${{ secrets.TS_CI_OAUTH_SECRET }}", tags: "tag:ci"}
-      - run: bunx --bun @agentsfleet/orly@0.80.0 burst "$LANE" --provider "$PROVIDER" --ref "$GITHUB_REF_NAME"
+      - run: bunx --bun @agentsfleet/orly@0.95.0 burst "$LANE" --provider "$PROVIDER" --ref "$GITHUB_REF_NAME"
         env:
           LANE: ${{ inputs.lane }}
           PROVIDER: ${{ inputs.provider }}

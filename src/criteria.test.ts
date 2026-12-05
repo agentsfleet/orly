@@ -77,7 +77,7 @@ describe("criteriaFor", () => {
     ]));
     const context = {
       root, model: await modelFor(root, undefined, commands), acceptDirty: false,
-      surfaces: { changed: ["app.rs"], code: ["app.rs"], docs: [], userSurface: [] },
+      surfaces: { base: "HEAD", changed: ["app.rs"], code: ["app.rs"], docs: [], userSurface: [] },
     };
     const checks = criteriaFor(PR, context).filter((entry) => entry.name.startsWith("cmd."));
     expect(checks.map((entry) => entry.evaluate(context).ok)).toEqual([true, true, true, true]);

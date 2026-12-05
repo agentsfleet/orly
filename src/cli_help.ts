@@ -56,17 +56,18 @@ Install (the repository is the unit — no checkout of this package required):
                                     one (CLAUDE.md, opencode.json), so the
                                     rules load rather than wait to be noticed;
                                     a loader you wrote yourself is left alone.
-  orly update [--force] [--with <PACK>] [--dry-run] [--json]
+  orly update [--force] [--no-hooks] [--with <PACK>] [--dry-run] [--json]
                                     re-materialise at the installed engine version
 
   --with <PACK>                     record an opt-in pack (repeatable) in
                                     .orly/orly.json, so every clone selects it
   --dry-run                         show what would be written; change nothing
 
-  orly doctor                       check this repository's installed rules
-                                    against .orly/orly.json, and that each
-                                    agent runtime has gstack and the Elephant-
-                                    Goldfish Model (EGM) installed
+  orly doctor                       check installed rules against .orly/orly.json,
+                                    verify required commands and memory.project,
+                                    and confirm gstack and the Elephant-Goldfish
+                                    Model (EGM) for Claude Code and Codex
+                                    (recognises Antigravity without them)
   orly --version                    the installed package version
 
 Burst (paid machines, run only when asked; the gates never run burst.* commands):

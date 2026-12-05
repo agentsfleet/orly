@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { cleanupTemporaryDirectories, ROOT, temporaryDirectory } from "./gates_test_support";
-import { helperSources, type HelperSources, missingHelpers } from "./helpers";
+import { antigravityPresent, helperSources, type HelperSources, missingHelpers } from "./helpers";
 import { OrlyError } from "./model";
 
 const SOURCES: HelperSources = {
@@ -100,6 +100,15 @@ describe("helper installs", () => {
   test("a machine with no agent runtime has no helper findings", () => {
     const home = temporaryDirectory();
     expect(missingHelpers(SOURCES, { home, codexHome: join(home, ".codex") })).toEqual([]);
+  });
+
+  test("Antigravity is detected without requiring Claude or Codex plugins", () => {
+    const home = temporaryDirectory();
+    const antigravityHome = join(home, ".gemini", "antigravity");
+    expect(antigravityPresent({ home, codexHome: join(home, ".codex"), antigravityHome })).toBe(false);
+    mkdirSync(antigravityHome, { recursive: true });
+    expect(antigravityPresent({ home, codexHome: join(home, ".codex"), antigravityHome })).toBe(true);
+    expect(missingHelpers(SOURCES, { home, codexHome: join(home, ".codex"), antigravityHome })).toEqual([]);
   });
 
   test("the registry names the gstack and EGM sources", async () => {

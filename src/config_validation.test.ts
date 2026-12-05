@@ -30,6 +30,8 @@ for (const [field, value] of [
   ["coupled", []], ["coupled", {}], ["coupled", [{ when: ["src/wire/"] }]], ["coupled", [{ when: [], then: ["VERSION"] }]],
   ["coupled", [{ when: ["src/wire/"], then: ["../VERSION"] }]], ["coupled", [{ when: [".git/HEAD"], then: ["VERSION"] }]],
   ["coupled", [{ when: ["src/wire/"], then: ["VERSION"], why: "unknown key" }]], ["coupled", [{ when: [""], then: ["VERSION"] }]],
+  ["memory", []], ["memory", {}], ["memory", { project: "" }], ["memory", { project: "AgentsFleet" }],
+  ["memory", { project: "agents/fleet" }], ["memory", { project: "agentsfleet", extra: true }],
 ] as Array<[string, unknown]>) {
   test(`both configuration readers reject invalid ${field} value ${JSON.stringify(value)}`, async () => {
     const root = mkdtempSync(join(tmpdir(), "orly-config-validation-"));
@@ -57,6 +59,13 @@ test("coupled path groups survive a rewrite exactly", () => {
   const coupled = [{ when: ["src/wire/"], then: ["src/wire/VERSION", "docs/protocol.md"] }];
   const config = parseConfig({ ...BASE, coupled });
   expect(JSON.parse(serialiseConfig(config)).coupled).toEqual(coupled);
+  expect(parseConfig(JSON.parse(serialiseConfig(config)))).toEqual(config);
+});
+
+test("a memory project pointer survives a rewrite exactly", () => {
+  const memory = { project: "agentsfleet" };
+  const config = parseConfig({ ...BASE, memory });
+  expect(JSON.parse(serialiseConfig(config)).memory).toEqual(memory);
   expect(parseConfig(JSON.parse(serialiseConfig(config)))).toEqual(config);
 });
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.95.0 (2026-12-04)
+
+`orly` now separates deterministic repository rules from external Notion memory and drops inlined personal working notes from `AGENTS.md`.
+
+- **External memory** — Opt into `workflow.memory` and set `memory.project` in `.orly/orly.json` to wire Notion boot briefs, mid-turn lookups and session handoffs (`docs/MEMORY.md`).
+- **Leaner rules** — Personal working notes move out of `SOUL.md` into Notion, shrinking rendered `AGENTS.md` by over 3.5 kibibytes.
+- **Skills** — `orly-spec`, `orly-build` and `orly-ship` align with `workflow.memory`: Notion boot reads, Git-history milestone numbering, and spec closure to Notion instead of growing `done/`.
+- **Antigravity** — `orly doctor` now recognises Antigravity alongside Claude Code and Codex and checks `memory.project` when `workflow.memory` is active.
+- **Upgrade** — Run `bunx --bun @agentsfleet/orly@0.95.0 update` after release; pass `--with workflow.memory` and add `memory.project` to `.orly/orly.json` to connect Notion.
+
 ## 0.80.0 (2026-12-03)
 
 Burst machines join the caller's tailnet, and a lane survives the caller changing network. `orly gate pr` reuses a run made before the commit, and checks coupled paths and new tests.

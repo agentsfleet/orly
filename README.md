@@ -11,7 +11,7 @@ Repository rules and verification gates for coding agents.
 
 </div>
 
-Works with Claude Code, Codex, OpenCode and Amp. **Agents:** read [llms.txt](llms.txt).
+Works with Claude Code, Codex, Antigravity, OpenCode and Amp. **Agents:** read [llms.txt](llms.txt).
 
 ## Install
 
@@ -75,4 +75,4 @@ make install-evals   # packed installs in scratch repositories
 
 Edit the source rules, then regenerate with `bin/orly update --no-hooks`.
 
-[Architecture](docs/ORLY_ARCHITECTURE.md) · [Changelog](docs/CHANGELOG.md) · [Configuration schema](schemas/profile.schema.json)
+[Architecture](docs/ORLY_ARCHITECTURE.md) · [External memory](docs/MEMORY.md) · [Changelog](docs/CHANGELOG.md) · [Configuration schema](schemas/profile.schema.json)

@@ -13,7 +13,7 @@ const DOCS_PACKS = ["universal.authoring", "language.mdx", "domain.documentation
 const KERNEL_PACKS = ["universal.authoring", "language.rust", "domain.sql"];
 // This repository's own selection, as `.orly/orly.json` declares it — the
 // root render must stay current against exactly what `orly update` writes.
-const DOTFILES_PACKS = ["universal.authoring", "language.typescript", "language.javascript", "language.rust", "language.go", "language.python", "language.shell", "language.mdx", "domain.sql", "domain.http", "domain.auth", "domain.documentation", "domain.changelog", "workflow.specifications", "workflow.governance", "product.agentsfleet", "persona.indy", "workflow.skills"];
+const DOTFILES_PACKS = ["universal.authoring", "language.typescript", "language.javascript", "language.rust", "language.go", "language.python", "language.shell", "language.mdx", "domain.sql", "domain.http", "domain.auth", "domain.documentation", "domain.changelog", "workflow.specifications", "workflow.governance", "workflow.memory", "product.agentsfleet", "persona.indy", "workflow.skills"];
 const DOTFILES_COMMANDS = { conform: [["make", "conform"]], "verify.typecheck": [["bun", "run", "typecheck"]], "verify.unit": [["bun", "test", "src"]] };
 const MAX_ALWAYS_ON_BYTES = 16_384;
 const HARD_SAFETY_FIXTURE = "fixtures/hard-safety-0.25.0.txt";
@@ -136,11 +136,15 @@ describe("the rendered rules match the machine", () => {
     expect(text).toContain("gstack `/learn` is not used");
   });
 
-  test("SOUL names the blocking language criterion and its changed-prose scope", async () => {
-    const soul = await Bun.file(resolve(ROOT, "SOUL.md")).text();
+  test("workflow.memory injects external Notion wiring only when selected", async () => {
+    const renderer = new Renderer(await RulesModel.load(ROOT));
+    const withMemory = await renderer.renderText(DOTFILES_PACKS, DOTFILES_COMMANDS);
+    const withoutMemory = await renderer.renderText(DOTFILES_PACKS.filter((pack) => pack !== "workflow.memory"), DOTFILES_COMMANDS);
 
-    expect(soul.replace(/\s+/g, " ")).toContain("`docs.language` criterion rejects mechanical language findings in changed prose");
-    expect(soul).toContain("`orly gate verify` and `orly gate pr`");
-    expect(soul).not.toContain("stays green");
+    expect(withMemory).toContain("External Notion brain");
+    expect(withMemory).toContain("`standards/memory.md`");
+    expect(withoutMemory).not.toContain("External Notion brain");
+    expect(withoutMemory).not.toContain("Notion");
+    expect(withoutMemory).not.toContain("`standards/memory.md`");
   });
 });

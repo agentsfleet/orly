@@ -1,9 +1,10 @@
 import { chmodSync, existsSync, lstatSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { validateActiveRule, validateRelativePath } from "./validation";
 
 export type JsonObject = Record<string, unknown>;
+export type ManagedFile = { source: string; target: string };
 
 const HASH_ALGORITHM = "sha256";
 const HASH_ENCODING = "hex";
@@ -24,7 +25,7 @@ export class OrlyError extends Error {}
 // itself a risk: a security check that can drift out of sync across copies.
 export function isBelow(path: string, root: string): boolean {
   const candidate = relative(root, path);
-  return candidate === "" || (!candidate.startsWith(PARENT_SEGMENT) && !isAbsolute(candidate));
+  return candidate === "" || (candidate !== PARENT_SEGMENT && !candidate.startsWith(`${PARENT_SEGMENT}${sep}`) && !isAbsolute(candidate));
 }
 
 // A destination a caller has not yet written may not exist; find the nearest
@@ -61,7 +62,7 @@ export function assertWritableInside(root: string, relativeTarget: string, kind:
   // the one place the file case has to be caught.
   if (!isSymbolicLink(destination)) return;
   const resolvedDestination = safeRealpath(destination);
-  if (resolvedDestination !== undefined && !isBelow(resolvedDestination, resolvedRoot)) {
+  if (!isBelow(resolvedDestination, resolvedRoot)) {
     throw new OrlyError(`refusing to write ${kind} outside the target repository: ${relativeTarget} is a symlink to ${resolvedDestination}`);
   }
 }
@@ -87,6 +88,16 @@ export class RulesModel {
   // The registry's packs, by name; every reader goes through here.
   get packs(): JsonObject {
     return objectValue(this.registry.packs, "registry packs");
+  }
+
+  managedFiles(packName: string): ManagedFile[] {
+    const pack = objectValue(this.packs[packName], `pack ${packName}`);
+    return objectArray(pack.managed_files, `pack ${packName} managed_files`).map((entry) => {
+      if (!isString(entry.source) || !isString(entry.target)) {
+        throw new OrlyError(`pack ${packName} managed file must carry string source and target`);
+      }
+      return { source: entry.source, target: entry.target };
+    });
   }
 
   readonly root: string;

@@ -45,6 +45,8 @@ describe("selectPacks", () => {
 
     expect(selectPacks(model, root, [])).not.toContain("persona.indy");
     expect(selectPacks(model, root, ["persona.indy"])).toContain("persona.indy");
+    expect(selectPacks(model, root, [])).not.toContain("workflow.memory");
+    expect(selectPacks(model, root, ["workflow.memory"])).toContain("workflow.memory");
   });
 
   test("an unknown pack in the config is named, not silently dropped", async () => {

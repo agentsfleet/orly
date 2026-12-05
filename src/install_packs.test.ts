@@ -71,6 +71,27 @@ describe("opt-in pack selection", () => {
     expect(existsSync(join(repo, ".orly/standards/languages/rust.md"))).toBe(true);
     expect(existsSync(join(repo, ".orly/standards/domains/sql.md"))).toBe(true);
     expect(existsSync(join(repo, ".orly/docs/ORLY_ARCHITECTURE.md"))).toBe(false);
+    expect(existsSync(join(repo, ".orly/standards/memory.md"))).toBe(false);
+    expect(existsSync(join(repo, ".orly/docs/MEMORY.md"))).toBe(false);
+  });
+
+  test("workflow.memory installs its standard and Notion guide with reference closure", async () => {
+    const model = await RulesModel.load(ROOT);
+    const repo = newRepository();
+    await Bun.write(join(repo, ".orly/orly.json"), JSON.stringify({
+      schema_version: 1, orly_version: "", packs: ["workflow.memory"],
+      commands: { "verify.unit": [["true"]] }, memory: { project: "demo" }, managed: [],
+    }));
+
+    const result = await install(model, { targetRoot: repo, force: false, installHooks: false, orlyVersion: ENGINE_VERSION });
+
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(result.packs).toContain("workflow.memory");
+    expect(result.packs).not.toContain("workflow.governance");
+    expect(existsSync(join(repo, ".orly/standards/memory.md"))).toBe(true);
+    expect(existsSync(join(repo, ".orly/docs/MEMORY.md"))).toBe(true);
+    expect(await Bun.file(join(repo, ".orly/AGENTS.md")).text()).toContain("docs/MEMORY.md");
   });
 });
 
