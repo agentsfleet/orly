@@ -1,14 +1,17 @@
 # Changelog
 
-## 0.95.0 (2026-12-04)
+## 0.100.0 (2026-12-06)
 
-`orly` now separates deterministic repository rules from external Notion memory and drops inlined personal working notes from `AGENTS.md`.
+`orly` adds deterministic spec, scope, trigger, and review gates, routes diffs to minimal standards, drops `orly_version` from `.orly/orly.json`, and moves personal working notes to Notion.
 
-- **External memory** — Opt into `workflow.memory` and set `memory.project` in `.orly/orly.json` to wire Notion boot briefs, mid-turn lookups and session handoffs (`docs/MEMORY.md`).
-- **Leaner rules** — Personal working notes move out of `SOUL.md` into Notion, shrinking rendered `AGENTS.md` by over 3.5 kibibytes.
-- **Skills** — `orly-spec`, `orly-build` and `orly-ship` align with `workflow.memory`: Notion boot reads, Git-history milestone numbering, and spec closure to Notion instead of growing `done/`.
-- **Antigravity** — `orly doctor` now recognises Antigravity alongside Claude Code and Codex and checks `memory.project` when `workflow.memory` is active.
-- **Upgrade** — Run `bunx --bun @agentsfleet/orly@0.95.0 update` after release; pass `--with workflow.memory` and add `memory.project` to `.orly/orly.json` to connect Notion.
+- **Spec gate** — `orly gate spec <PATH>` checks `SPEC-FILL`, the 500-line cap, Read-First paths, Files Changed, Dimensions, Failure Modes, open `[?]` markers, and spec review receipts.
+- **Diff rule routing** — `orly rules [--spec <PATH>] [--json]` maps an entire branch diff or spec to one deduplicated list of applicable standards and rule IDs in one pass.
+- **Scope and stop-triggers** — `gate work` and `gate pr` enforce active spec `Files Changed` scope (`spec.scope`) and configured `triggers.stop_paths` decisions (`triggers.decided`).
+- **Signed review receipts** — `orly review` validates reviewer JSON and writes a signed receipt for `gate spec` and `gate pr`. `orly-standards-reviewer.md` now ships to `.claude/`, `.agents/`, and `.opencode/`.
+- **Notes** — `orly note` stamps Indian Standard Time (`IST`) and Coordinated Universal Time (`UTC`) deterministically and supports `--trigger` and `--adr`.
+- **External memory** — Opt into `workflow.memory` and set `memory.project` to wire Notion (`Core Rules`, `Playbooks`, `Projects`, `Decisions`, `Sessions`). `triggers.decided` automatically blocks new handoff, auto-memory, and `docs/v*/done/` files.
+- **Leaner config and rules** — `SOUL.md` moves to Notion (shrinking rendered `AGENTS.md`), `.orly/orly.json` drops unused `orly_version` on update, and `orly doctor` recognises Antigravity.
+- **Upgrade** — Run `bunx --bun @agentsfleet/orly@0.100.0 update` after release; pass `--with workflow.memory` and set `memory.project` to connect Notion.
 
 ## 0.80.0 (2026-12-03)
 

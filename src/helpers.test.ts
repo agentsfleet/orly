@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { cleanupTemporaryDirectories, ROOT, temporaryDirectory } from "./gates_test_support";
-import { antigravityPresent, helperSources, type HelperSources, missingHelpers } from "./helpers";
+import { antigravityPresent, defaultHomes, helperSources, type HelperSources, missingHelpers } from "./helpers";
 import { OrlyError } from "./model";
 
 const SOURCES: HelperSources = {
@@ -120,5 +120,12 @@ describe("helper installs", () => {
     const refused = () => helperSources({ helpers: { gstack: {} } });
     expect(refused).toThrow(OrlyError);
     expect(refused).toThrow("registry helpers must name the gstack and egm sources");
+  });
+
+  test("defaultHomes resolves home, codexHome, and antigravityHome", () => {
+    const homes = defaultHomes();
+    expect(homes.home.length).toBeGreaterThan(0);
+    expect(homes.codexHome.length).toBeGreaterThan(0);
+    expect(homes.antigravityHome?.length).toBeGreaterThan(0);
   });
 });

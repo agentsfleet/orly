@@ -1,43 +1,18 @@
 # The audit recipe uses bash arrays and a here-string; /bin/sh has neither.
 SHELL := /bin/bash
 
-.PHONY: conform audit install-evals
+.PHONY: audit
 
-# Run the deterministic audit chain (all green):
-#   1. `orly verify`: registry validation, the standards catalogue, the root
-#      render and every pack copy.
+# Run the full verification chain in parallel and replay output in order:
+#   1. `bin/orly verify`: registry, standards catalogue, root render, pack copies.
 #   2. Typecheck and the unit tests.
-#
-# The steps do not touch each other: each reads the tree or works inside its own
-# mktemp sandbox, and none writes back into the repository. So they run at once
-# and their output is replayed in declaration order — a parallel chain that
-# still reads like a serial one. The fan-out lives in the recipe because macOS
-# ships GNU make 3.81, which has no --output-sync to keep `make -j` legible.
-#
-# `evals/install/run.sh` is deliberately NOT in this list. It packs a tarball
-# and installs it into a scratch HOME once per case, and cost 35s of the chain's
-# 66s — more than half the wall, for a proof about DISTRIBUTION that no branch
-# push can break for anyone. It runs unconditionally in CI
-# (.github/workflows/harness.yml) and by hand as `make install-evals`.
+# The fan-out lives here because macOS ships GNU make 3.81 without --output-sync.
 # `%` separates the steps, so no step command may contain one.
-#
-# CONFORM_STEPS is what this repository declares as `conform`, and CONFORM is a
-# lifecycle stage that runs after every EXECUTE — so `orly gate work` runs it at
-# every commit and it has to cost seconds: the catalogue keeps its rules, the
-# render is current and every pack file matches its source.
-CONFORM_STEPS := bin/orly verify
-# Everything the rule corpus must survive before it can reach anyone else:
-# CONFORM plus the type and test suite. Continuous Integration (CI) runs it on
-# every pull request; a push runs only gitleaks. It used to BE the declared
-# conform, which meant `orly gate` ran `bun test src` twice — once inside the
-# audit chain and once as the declared verify.unit.
-AUDIT_STEPS := $(CONFORM_STEPS)%bun run typecheck && bun test src
+AUDIT_STEPS := bin/orly verify%bun run typecheck && bun test src
 
-conform: STEPS := $(CONFORM_STEPS)
-audit:   STEPS := $(AUDIT_STEPS)
-conform audit:
+audit:
 	@set -uo pipefail; \
-	IFS='%' read -r -a steps <<< "$(STEPS)"; \
+	IFS='%' read -r -a steps <<< "$(AUDIT_STEPS)"; \
 	logs="$$(mktemp -d)"; pids=(); \
 	trap 'rm -rf "$$logs"' EXIT; \
 	for i in "$${!steps[@]}"; do \
@@ -57,8 +32,3 @@ conform audit:
 	  for f in "$${failed[@]}"; do printf '  %s\n' "$$f"; done; \
 	fi; \
 	exit $$rc
-
-# Installability in isolation — the payload boundary and a packed tarball
-# proving itself against a scratch HOME with no dotfiles checkout in reach.
-install-evals:
-	@bash evals/install/run.sh

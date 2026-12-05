@@ -15,9 +15,12 @@ This skill owns the steps from review to land. Pull Request rules live in
 ## Steps
 
 1. **Check the setup.** Run `orly doctor` and stop on any red line.
-   If starting fresh with `workflow.memory`, load Notion context (`MEM-BOOT`).
+   If starting fresh with `workflow.memory`, load Notion `Core Rules`, `Projects`, and latest `Sessions` (`MEM-BOOT`).
    Fetch the target base branch, record its revision, ensure this branch contains it, and reconcile release versions before publishing.
-2. **Review.** Run gstack `/review` and `orly-standards-reviewer` on the diff against the spec, touched standards and repository instructions.
+2. **Review.** Run `orly rules --json` once on the branch diff, then run gstack
+   `/review` and `orly-standards-reviewer` on the diff against the spec, routed
+   rules, and repository instructions. Pipe the reviewer's JSON output into
+   `orly review` to record a signed receipt for `HEAD`.
    Fix findings or record verbatim deferrals with `orly note`, and recheck affected changes after repairs.
 
    Record each review separately per `PR-REVIEW`. A partial gstack review is not done; another review does not fill that gap.
@@ -29,9 +32,9 @@ This skill owns the steps from review to land. Pull Request rules live in
    With `workflow.memory` active, close the outcome into Notion (`MEM-HANDOFF`, `MEM-BOUNDARY`) and delete this finished `active/` spec.
    Otherwise move it to `done/` with `Status: DONE`.
    Pending CI does not reopen completed work, and failed verification stays visible (`PR-SPEC`).
-5. **Push and gate.** Push the branch, then run `orly gate pr` once on the final pushed tree.
+5. **Push and gate.** Push the branch, then run `orly gate pr --require-review` once on the final pushed tree.
    Use `--reuse-verification` only for reviewed hermetic policies (`TEST-LANE`).
-   Every required criterion passes or carries an owner override; copy `tests.proven` into Make.
+   Every required criterion passes or carries an owner override.
 6. **Publish for review.** Open a ready-for-review PR (or promote an existing draft from this stream) unless the owner explicitly requests a draft (`PR-BABYSIT`).
    Review readiness does not waive checks or authorize merging.
 7. **Propose lessons.** Summarize observed lessons in a few lines after publishing the PR.

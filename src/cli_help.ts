@@ -5,16 +5,20 @@ const HELP_TEXT = `orly — prove the boundary; carry the rules
 
 Gates (working tree unchanged; required checks must pass or carry an owner override):
   orly gate [--accept-dirty]        run work → pr; stop at first red
-  orly gate <work|verify|pr>        run one gate
-  orly gate pr --reuse-verification
-                                   reuse only explicit hermetic policies with valid evidence
-      work    does this commit conform? the declared conform command; no git
-              state, so a commit hook's own dirty tree never blocks it
+  orly gate spec <SPEC_PATH> [--require-review]
+                                    verify spec structure, Read-First paths,
+                                    Files Changed, Dimensions, Failure Modes,
+                                    open questions, and spec review receipt
+  orly gate <work|verify|pr> [--accept-dirty] [--reuse-verification] [--require-review]
+                                    run one gate
+      work    does this commit conform? configuration, active spec Files Changed
+              scope, stop-trigger decisions, and the declared conform command
       verify  does the work hold up? configuration, docs language, and the
               non-test verify.* set; Sections in progress may be pushed
       pr      can this ship? branch, tree, pushed, configuration, docs,
-              coupled paths, and every declared verify.* command; it also
-              reports new tests that carry no fail-before proof
+              coupled paths, active spec scope, stop-trigger decisions
+              (including workflow.memory paths), code review receipt, and
+              every declared verify.* command
   orly override <CRITERION> --reason <REASON>
                                     empty commit with an Orly-Override trailer
   Commands default to 30 minutes and 64 mebibytes of combined output each.
@@ -34,16 +38,25 @@ Gates (working tree unchanged; required checks must pass or carry an owner overr
   coupled: [{"when": [<PREFIX>...], "then": [<PREFIX>...]}] in .orly/orly.json
   makes gate pr fail a branch that changes a path under when and none under then.
 
-Records (the agent writes them; the pr gate reads them):
+Records and routing (the agent writes them; the gates read them):
+  orly rules [--spec <PATH>] [--json]
+                                    route the branch diff (or a spec's Files
+                                    Changed) to the minimal set of applicable
+                                    standards and rule IDs in one pass
+  orly review [--spec <PATH>] [--input <FILE>]
+                                    validate structured reviewer JSON (from
+                                    --input or stdin) and save a signed review
+                                    receipt for gate spec or gate pr
   orly proof <TEST_FILE> --test <NAME> -- <COMMAND>...
                                     with the code a new test covers reverted or
                                     mutated, run COMMAND, and keep the record
                                     only when it fails and an output line reports
                                     NAME failing. gate pr names new TypeScript,
                                     JavaScript, Rust, Go and Python tests without one
-  orly note "<QUOTE>" [--context "<TEXT>"] [--spec <PATH>]
-                                    append the owner's verbatim words, dated, to
-                                    the Discovery section of the one active spec
+  orly note "<QUOTE>" [--context "<TEXT>"] [--spec <PATH>] [--trigger <PATTERN>] [--adr <URL>]
+                                    record the owner's verbatim words, stamped
+                                    in IST (UTC), in the active spec Discovery
+                                    and (with --trigger) as a signed decision
 
 Install (the repository is the unit — no checkout of this package required):
   orly init [--force] [--no-hooks] [--with <PACK>] [--dry-run] [--json]

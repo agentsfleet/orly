@@ -10,7 +10,6 @@ export type ReusePolicies = z.infer<typeof reusePoliciesSchema>;
 export type ReusePolicy = ReusePolicies[string];
 
 const SCHEMA_VERSION = 1;
-const VERSION_PATTERN = /^$|^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$/;
 const nonempty = z.string().min(1).refine((value) => !value.includes("\0"));
 const input = nonempty.refine((value) => !isAbsolute(value) && !value.split(/[\\/]/).some((part) => part === ".." || part === ".git"), "input must stay beneath the worktree and outside Git metadata");
 const trackedInput = input.refine((value) => !/[\\*?\[\]{}]/.test(value) && !/^[A-Za-z]:/.test(value) && value.replace(/\/$/, "").split("/").every((part) => part !== "" && part !== "."), "tracked input must be a relative file or directory without globs or dot segments");
@@ -80,9 +79,18 @@ const memorySchema = z.object({
 }).strict();
 export type MemoryConfig = z.infer<typeof memorySchema>;
 
+const triggersSchema = z.object({
+  stop_paths: z.array(input).min(1).optional(),
+}).strict();
+export type TriggersConfig = z.infer<typeof triggersSchema>;
+
+const reviewSchema = z.object({
+  required: z.boolean().optional(),
+}).strict();
+export type ReviewConfig = z.infer<typeof reviewSchema>;
+
 const configurationSchema = z.object({
   schema_version: z.literal(SCHEMA_VERSION),
-  orly_version: z.string().regex(VERSION_PATTERN).optional(),
   packs: z.array(nonempty).optional(),
   commands: commandsSchema.optional(),
   surfaces: surfacesSchema.optional(),
@@ -92,6 +100,8 @@ const configurationSchema = z.object({
   reuse: reusePoliciesSchema.optional(),
   burst: burstSchema.optional(),
   memory: memorySchema.optional(),
+  triggers: triggersSchema.optional(),
+  review: reviewSchema.optional(),
 }).strict().superRefine((config, context) => {
   const commands = config.commands ? Object.keys(config.commands) : [];
   for (const lane of commands.filter((name) => name.startsWith("burst.") && !BURST_LANE.test(name))) {

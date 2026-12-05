@@ -73,6 +73,33 @@ export function hasProof(root: string, file: string, test: string): boolean {
   } catch { return false; }
 }
 
+// Generic HMAC-signed private record store for decisions and review receipts.
+export function writeSignedRecord(root: string, bucket: string, id: string, payload: object): void {
+  const state = verificationState(root);
+  const parent = join(state, bucket);
+  privateDirectory(parent);
+  const path = join(parent, `${hashContent(id)}.json`);
+  const temporary = `${path}.${crypto.randomUUID()}.tmp`;
+  writeDurable(temporary, JSON.stringify({ payload, signature: signature(payload, signingKey(state)) }));
+  renameSync(temporary, path);
+  syncPath(parent);
+}
+
+export function readSignedRecord<T extends object>(root: string, bucket: string, id: string, schema: z.ZodType<T>): T | undefined {
+  try {
+    const state = statePath(root);
+    const key = join(state, SIGNING_KEY);
+    if (!existsSync(key)) return undefined;
+    const path = join(state, bucket, `${hashContent(id)}.json`);
+    if (!existsSync(path)) return undefined;
+    requirePrivateFile(path);
+    requirePrivateFile(key, KEY_BYTES);
+    const raw: unknown = JSON.parse(readFileSync(path, ENCODING));
+    const envelope = z.object({ payload: schema, signature: z.string() }).strict().parse(raw);
+    return sameSignature(envelope.signature, signature(envelope.payload, readFileSync(key))) ? envelope.payload : undefined;
+  } catch { return undefined; }
+}
+
 export function beginAttempt(state: string, lane: string): Attempt {
   const parent = join(state, hashContent(lane));
   privateDirectory(parent);

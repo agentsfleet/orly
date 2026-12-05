@@ -85,16 +85,16 @@ install_packed_tarball_validates_standalone() {
   ok "$name"
 }
 
-# npm links the manifest's bin entry into node_modules/.bin. Invoking that shim
-# proves the published entry point works rather than merely testing its source.
-install_packed_npm_bin_mapping_runs_init() {
-  local name="installed npm bin shim runs init from the packed tarball"
+# Installing the tarball via Bun links the manifest's bin entry into
+# node_modules/.bin. Invoking that shim proves the published entry point works.
+install_packed_bin_shim_runs_init() {
+  local name="installed Bun bin shim runs init from the packed tarball"
   local pkg repo; pkg="$(packed_root)"; repo="$(mk_repo)"
-  if [[ -z "$pkg" ]]; then bad "$name" "npm pack or extract failed"; return; fi
+  if [[ -z "$pkg" ]]; then bad "$name" "bun pack or extract failed"; return; fi
 
   local out; out="$(run_installed "$pkg" "$repo" init)"
   if [[ ! -x "$repo/node_modules/.bin/orly" ]]; then
-    bad "$name" "npm did not create node_modules/.bin/orly"; return
+    bad "$name" "bun add did not create node_modules/.bin/orly"; return
   fi
   if [[ "$out" != *"written"* || ! -f "$repo/.orly/AGENTS.md" ]]; then
     bad "$name" "installed shim did not materialise rules"; return
@@ -154,10 +154,13 @@ install_materialises_a_fresh_repository() {
   if [[ "$out" != *"written"* ]]; then bad "$name" "init did not report success: $out"; return; fi
 
   local required missing=""
-  for required in ".orly/AGENTS.md" "AGENTS.md" ".orly/orly.json" ".orly/standards/languages/rust.md" ".claude/agents/orly-standards-reviewer.md" ".orly/hooks/pre-commit"; do
+  for required in ".orly/AGENTS.md" "AGENTS.md" ".orly/orly.json" ".orly/standards/languages/rust.md" ".claude/agents/orly-standards-reviewer.md" ".agents/agents/orly-standards-reviewer.md" ".opencode/agents/orly-standards-reviewer.md" ".orly/hooks/pre-commit"; do
     [[ -f "$repo/$required" ]] || missing+="$required "
   done
   if [[ -n "$missing" ]]; then bad "$name" "not materialised: $missing"; return; fi
+  if grep -q '"orly_version"' "$repo/.orly/orly.json"; then
+    bad "$name" ".orly/orly.json should not record retired orly_version"; return
+  fi
 
   # orly's rules are the render; AGENTS.md belongs to the repository and only
   # carries the pointer block, so a render landing there is the bug.

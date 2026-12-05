@@ -273,6 +273,14 @@
         {
           "source": "agents/orly-standards-reviewer.md",
           "target": ".claude/agents/orly-standards-reviewer.md"
+        },
+        {
+          "source": "agents/orly-standards-reviewer.md",
+          "target": ".agents/agents/orly-standards-reviewer.md"
+        },
+        {
+          "source": "agents/orly-standards-reviewer.md",
+          "target": ".opencode/agents/orly-standards-reviewer.md"
         }
       ]
     }

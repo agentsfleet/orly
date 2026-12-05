@@ -4,7 +4,7 @@ name: release
 # Pull Request. agentsfleet releases from a `v*` tag instead, because it ships
 # cross-compiled binaries and a prod deployment that must be cut deliberately;
 # this package is one npm artifact. Its gates, `make audit` and
-# `make install-evals`, run on the Pull Request (harness.yml); the release only
+# `bun run test:install`, run on the Pull Request (harness.yml); the release only
 # proves the packed tarball installs, then publishes.
 on:
   push:

@@ -26,6 +26,9 @@ describe("orly command", () => {
 
     expect(result.exitCode).toBe(0);
     expect(output).toContain("orly gate");
+    expect(output).toContain("orly gate spec <SPEC_PATH>");
+    expect(output).toContain("orly rules [--spec <PATH>] [--json]");
+    expect(output).toContain("orly review [--spec <PATH>] [--input <FILE>]");
     expect(output).toContain("orly override <CRITERION> --reason <REASON>");
     expect(output).toContain("orly proof <TEST_FILE> --test <NAME> -- <COMMAND>...");
     expect(output).toContain(`orly note "<QUOTE>" [--context "<TEXT>"] [--spec <PATH>]`);

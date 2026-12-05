@@ -1,16 +1,15 @@
 #!/usr/bin/env bun
-import { existsSync, realpathSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { burst } from "./burst/index";
 import { printHelp } from "./cli_help";
+import { noteCommand, overrideCommand, proofCommand, repositoryPath, reviewCommand, rulesCommand } from "./cli_records";
 import { CONFIG_PATH, localSelection, managedDrift, NOT_INSTALLED, readConfig } from "./config";
-import { GateReport, isGateName, recordOverride, runGate, runGates } from "./gates";
+import { GateReport, isGateName, runGate, runGates } from "./gates";
 import { agentRuntimes, antigravityPresent, defaultHomes, helperSources, missingHelpers } from "./helpers";
 import { install, InstallResult } from "./install";
-import { isBelow, isString, messageOf, OrlyError, readJsonObject, RulesModel } from "./model";
-import { appendNote } from "./note";
-import { recordProof } from "./proof";
+import { isString, messageOf, OrlyError, readJsonObject, RulesModel } from "./model";
 import { Renderer } from "./render";
 import { verifyRuleset } from "./verify";
 import { setupErrors } from "./validation";
@@ -19,9 +18,9 @@ import { git } from "./git_env";
 const PASS_RESULT = "pass";
 const ACCEPT_DIRTY_FLAG = "--accept-dirty";
 const REUSE_VERIFICATION_FLAG = "--reuse-verification";
+const REQUIRE_REVIEW_FLAG = "--require-review";
 const HELP_FLAG = "--help";
 const SHORT_HELP_FLAG = "-h";
-const REASON_FLAG = "--reason";
 const PACKAGE_MANIFEST = "package.json";
 const FORCE_FLAG = "--force";
 const NO_HOOKS_FLAG = "--no-hooks";
@@ -32,20 +31,17 @@ const JSON_INDENT = 2;
 const PASS_GLYPH = "🟢";
 const FAIL_GLYPH = "🔴";
 const PR_GATE = "pr";
+const SPEC_GATE = "spec";
 const ENGINE_MARKER = "evals/install/run.sh";
 const VERIFY_COMMAND = "verify";
 const BURST_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const GATE_ERRORS = {
-  options: "[ORLY-GATE-001] gate accepts one name and only --accept-dirty or --reuse-verification",
+  options: "[ORLY-GATE-001] gate accepts one name (plus <SPEC_PATH> for spec) and only --accept-dirty, --reuse-verification or --require-review",
   reuse: "[ORLY-GATE-002] --reuse-verification requires the named pr gate",
+  review: "[ORLY-GATE-003] --require-review applies only to gate spec or gate pr",
+  specPath: "[ORLY-GATE-004] gate spec requires one spec path: orly gate spec <SPEC_PATH>",
 } as const;
 const INSTALL_OPTIONS_ERROR = "[ORLY-INSTALL-001] install accepts only --force, --no-hooks, --with <PACK>, --dry-run and --json";
-const TEST_FLAG = "--test";
-const CONTEXT_FLAG = "--context";
-const SPEC_FLAG = "--spec";
-const COMMAND_SEPARATOR = "--";
-const PROOF_USAGE = "[ORLY-PROOF-001] usage: orly proof <TEST_FILE> --test <NAME> -- <COMMAND>...";
-const NOTE_USAGE = "[ORLY-NOTE-001] usage: orly note \"<QUOTE>\" [--context \"<TEXT>\"] [--spec <PATH>]";
 
 const { root, arguments: commandArguments } = parseRoot(Bun.argv.slice(2));
 process.exit(await execute(root, commandArguments));
@@ -76,10 +72,12 @@ async function run(model: RulesModel, args: string[]): Promise<number> {
   if (command === "update") return materialise(model, rest, false);
   if (command === VERIFY_COMMAND) return verify(model, rest);
   if (command === "gate") return gate(model, rest);
-  if (command === "override") return override(rest);
+  if (command === "override") return overrideCommand(projectRoot(), rest);
   if (command === "burst") return burstCommand(rest);
-  if (command === "proof") return proof(rest);
-  if (command === "note") return note(model, rest);
+  if (command === "proof") return proofCommand(projectRoot(), rest);
+  if (command === "note") return noteCommand(model, projectRoot(), rest);
+  if (command === "rules") return rulesCommand(projectRoot(), rest);
+  if (command === "review") return reviewCommand(projectRoot(), rest);
   throw new OrlyError(`unknown command: ${command}`);
 }
 
@@ -91,13 +89,21 @@ function gate(model: RulesModel, args: string[]): number {
     return 0;
   }
   const acceptDirty = args.includes(ACCEPT_DIRTY_FLAG);
-  const named = args.find((argument) => !argument.startsWith("-"));
-  const unknown = args.filter((argument) => argument.startsWith("-") && ![ACCEPT_DIRTY_FLAG, REUSE_VERIFICATION_FLAG].includes(argument));
-  if (unknown.length > 0 || args.filter((argument) => !argument.startsWith("-")).length > 1) throw new OrlyError(GATE_ERRORS.options);
-  if (named !== undefined && !isGateName(named)) throw new OrlyError(`unknown gate: ${named} (work, verify, pr)`);
   const reuse = args.includes(REUSE_VERIFICATION_FLAG);
+  const requireReview = args.includes(REQUIRE_REVIEW_FLAG);
+  const positionals = args.filter((argument) => !argument.startsWith("-"));
+  const unknown = args.filter((argument) => argument.startsWith("-") && ![ACCEPT_DIRTY_FLAG, REUSE_VERIFICATION_FLAG, REQUIRE_REVIEW_FLAG].includes(argument));
+  const named = positionals[0];
+  if (unknown.length > 0 || positionals.length > (named === SPEC_GATE ? 2 : 1)) throw new OrlyError(GATE_ERRORS.options);
+  if (named !== undefined && !isGateName(named)) throw new OrlyError(`unknown gate: ${named} (spec, work, verify, pr)`);
   if (reuse && named !== PR_GATE) throw new OrlyError(GATE_ERRORS.reuse);
-  const reports = named ? [runGate(model, projectRoot(), named, acceptDirty, reuse)] : runGates(model, projectRoot(), acceptDirty);
+  if (requireReview && named !== PR_GATE && named !== SPEC_GATE) throw new OrlyError(GATE_ERRORS.review);
+  const root = projectRoot();
+  if (named === SPEC_GATE && positionals.length !== 2) throw new OrlyError(GATE_ERRORS.specPath);
+  const specPath = named === SPEC_GATE ? repositoryPath(root, positionals[1] ?? "") : undefined;
+  const reports = named
+    ? [runGate(model, root, named, acceptDirty, reuse, { ...(specPath ? { specPath } : {}), ...(requireReview ? { requireReview: true } : {}) })]
+    : runGates(model, root, acceptDirty);
   for (const report of reports) printGate(report);
   const allGreen = reports.every((report) => report.ok);
   if (allGreen && (named === undefined || named === PR_GATE)) console.log(`${PASS_GLYPH} PR boundary open — CHORE(close) is the next motion`);
@@ -116,47 +122,6 @@ async function burstCommand(args: string[]): Promise<number> {
   } finally {
     for (const signal of BURST_SIGNALS) process.off(signal, cancel);
   }
-}
-
-// The agent reverts or mutates the code a new test covers; orly runs the
-// command and keeps what it saw only when that test is reported failing.
-function proof(args: string[]): number {
-  const separator = args.indexOf(COMMAND_SEPARATOR);
-  const command = separator < 0 ? [] : args.slice(separator + 1);
-  const { values, positional } = options(separator < 0 ? args : args.slice(0, separator), [TEST_FLAG], PROOF_USAGE);
-  const test = values.get(TEST_FLAG);
-  if (positional.length !== 1 || !test || command.length === 0) throw new OrlyError(PROOF_USAGE);
-  const root = projectRoot();
-  const file = repositoryPath(root, positional[0] ?? "");
-  const recorded = recordProof(root, file, test, command);
-  console.log(`${PASS_GLYPH} fail-before proof recorded for ${file} › ${test}`);
-  console.log(`   ${recorded.failing_line}`);
-  console.log(`   ran ${recorded.revision.slice(0, 12)}${recorded.mutation ? " with the code changes shown by git diff HEAD" : " with its code unchanged"}`);
-  return 0;
-}
-
-async function note(model: RulesModel, args: string[]): Promise<number> {
-  const { values, positional } = options(args, [CONTEXT_FLAG, SPEC_FLAG], NOTE_USAGE);
-  if (positional.length !== 1) throw new OrlyError(NOTE_USAGE);
-  const root = projectRoot();
-  const spec = values.get(SPEC_FLAG);
-  const context = values.get(CONTEXT_FLAG);
-  const written = await appendNote(model, root, {
-    quote: positional[0] ?? "", now: new Date(),
-    ...(context === undefined ? {} : { context }), ...(spec === undefined ? {} : { spec: repositoryPath(root, spec) }),
-  });
-  console.log(`${PASS_GLYPH} noted in ${written.spec} Discovery:\n${written.line}`);
-  return 0;
-}
-
-function override(args: string[]): number {
-  const criterion = args.find((argument) => !argument.startsWith("-")) ?? "";
-  if (!criterion) throw new OrlyError("override requires one criterion name");
-  const reason = optionalValue(args, REASON_FLAG)?.trim();
-  if (!reason) throw new OrlyError(`${REASON_FLAG} is required and must not be empty — an override without a reason is not a record`);
-  recordOverride(projectRoot(), criterion, reason);
-  console.log(`🟡 recorded override of ${criterion} as an empty commit — it rides the branch into the PR`);
-  return 0;
 }
 
 // The published manifest is the single version source — nothing in the sources
@@ -297,34 +262,6 @@ function parseRoot(args: string[]): { root: string; arguments: string[] } {
   return { root: resolve(value), arguments: args.filter((_, position) => position !== index && position !== index + 1) };
 }
 
-// Each named flag takes one value and appears at most once; anything else
-// that starts with a dash is refused with the command's usage.
-function options(args: string[], flags: string[], usage: string): { values: Map<string, string>; positional: string[] } {
-  const values = new Map<string, string>();
-  const positional: string[] = [];
-  for (let index = 0; index < args.length; index++) {
-    const argument = args[index] ?? "";
-    if (!argument.startsWith("-")) { positional.push(argument); continue; }
-    const value = args[++index];
-    if (!flags.includes(argument) || values.has(argument) || value === undefined || value.startsWith("-")) throw new OrlyError(usage);
-    values.set(argument, value);
-  }
-  return { values, positional };
-}
-
-function repositoryPath(root: string, path: string): string {
-  const resolvedRoot = realpathSync(root);
-  const target = resolve(realpathSync(process.cwd()), path);
-  const inside = relative(resolvedRoot, target);
-  if (!inside || !isBelow(target, resolvedRoot)) throw new OrlyError(`${path} is outside this repository`);
-  return inside;
-}
-
 function requireNoArguments(args: string[], usage: string): void {
   if (args.length > 0) throw new OrlyError(usage);
-}
-
-function optionalValue(args: string[], name: string): string | undefined {
-  const index = args.indexOf(name);
-  return index < 0 ? undefined : args[index + 1];
 }

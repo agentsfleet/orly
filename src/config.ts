@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { assertWritableInside, hashContent, isObject, JsonObject, OrlyError, readJsonObject, RulesModel } from "./model";
 import { git } from "./git_env";
 import { selectPacks, sniffCommands } from "./config_discovery";
-import { parseConfiguration, type BurstConfig, type Coupling, type MemoryConfig, type ReusePolicies, type SurfacesConfig } from "./config_validation";
+import { parseConfiguration, type BurstConfig, type Coupling, type MemoryConfig, type ReusePolicies, type ReviewConfig, type SurfacesConfig, type TriggersConfig } from "./config_validation";
 import type { LaneLimits } from "./command_limits";
 
 const ORACLE_DIRECTORY = ".orly";
@@ -19,12 +19,10 @@ const DIGEST_ALGORITHM = "sha256";
 const TEXT_ENCODING = "utf8";
 // One file per repository. Two regions, one owner each: `packs`, `commands` and
 // `surfaces` are the repository's answer and orly only ever reads them;
-// `orly_version` and `managed` are orly's record of what it installed and what
-// it wrote, rewritten on every install. A round-trip preserves the repository's
-// values exactly — they are data, not formatting.
+// `managed` is orly's record of what it wrote, rewritten on every install. A
+// round-trip preserves the repository's values exactly — they are data, not formatting.
 export type RepoConfig = {
   schema_version: number;
-  orly_version: string;
   packs: string[];
   commands: Record<string, string[][]>;
   surfaces: SurfacesConfig | undefined;
@@ -34,6 +32,8 @@ export type RepoConfig = {
   reuse?: ReusePolicies;
   burst?: BurstConfig;
   memory?: MemoryConfig;
+  triggers?: TriggersConfig;
+  review?: ReviewConfig;
 };
 
 function configPath(targetRoot: string): string {
@@ -63,12 +63,13 @@ export function readConfigSync(targetRoot: string): RepoConfig | undefined {
 // `orly gate` runs and diffs against, so a malformed one fails here by name
 // rather than as a confusing red criterion later.
 export function parseConfig(value: JsonObject): RepoConfig {
-  // 0.27 recorded per-file digests; nothing reads them, and update drops them.
+  // 0.27 recorded per-file digests and 0.95 recorded orly_version; nothing
+  // reads either, and update drops both on rewrite.
   delete value.digests;
+  delete value.orly_version;
   const parsed = parseConfiguration(value);
   return {
     schema_version: parsed.schema_version,
-    orly_version: parsed.orly_version ?? "",
     packs: parsed.packs ?? [],
     commands: parsed.commands ?? {},
     surfaces: parsed.surfaces,
@@ -78,6 +79,8 @@ export function parseConfig(value: JsonObject): RepoConfig {
     ...(parsed.reuse !== undefined ? { reuse: parsed.reuse } : {}),
     ...(parsed.burst !== undefined ? { burst: parsed.burst } : {}),
     ...(parsed.memory !== undefined ? { memory: parsed.memory } : {}),
+    ...(parsed.triggers !== undefined ? { triggers: parsed.triggers } : {}),
+    ...(parsed.review !== undefined ? { review: parsed.review } : {}),
   };
 }
 
@@ -139,7 +142,6 @@ export async function writeConfig(targetRoot: string, config: RepoConfig): Promi
 export function serialiseConfig(config: RepoConfig): string {
   const ordered = {
     schema_version: config.schema_version,
-    orly_version: config.orly_version,
     packs: config.packs,
     commands: config.commands,
     ...(config.surfaces ? { surfaces: config.surfaces } : {}),
@@ -148,6 +150,8 @@ export function serialiseConfig(config: RepoConfig): string {
     ...(config.reuse ? { reuse: config.reuse } : {}),
     ...(config.burst ? { burst: config.burst } : {}),
     ...(config.memory ? { memory: config.memory } : {}),
+    ...(config.triggers ? { triggers: config.triggers } : {}),
+    ...(config.review ? { review: config.review } : {}),
     managed: [...config.managed].sort(),
   };
   return `${JSON.stringify(ordered, undefined, JSON_INDENT)}${NEWLINE}`;
@@ -157,7 +161,7 @@ export function serialiseConfig(config: RepoConfig): string {
 // from what the repository already builds with; an empty set is honest rather
 // than wrong, and says so in the gate's own failure message.
 export async function seedConfig(targetRoot: string): Promise<RepoConfig> {
-  return { schema_version: CONFIG_SCHEMA_VERSION, orly_version: "", packs: [], commands: await sniffCommands(targetRoot), surfaces: undefined, managed: [] };
+  return { schema_version: CONFIG_SCHEMA_VERSION, packs: [], commands: await sniffCommands(targetRoot), surfaces: undefined, managed: [] };
 }
 
 // What this repository installed and runs with, read from its own `.orly/`.

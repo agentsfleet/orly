@@ -44,10 +44,8 @@ jobs:
       - name: Run the suite with coverage
         run: bun test src --coverage --coverage-reporter=lcov --coverage-reporter=text
 
-      # The floor is enforced here, not left to a badge. agentsfleet gates its
-      # Zig line coverage the same way: a number nobody fails on is decoration.
-      # 90 sits below today's ~93% with room for an honest dip, and far enough
-      # under it that a real regression still trips.
+      # The floor is enforced here, not left to a badge: a number nobody fails on
+      # is decoration. Keep line coverage strictly at or above 98%.
       - name: Gate line coverage
         run: |
           LCOV=coverage/lcov.info
@@ -57,11 +55,11 @@ jobs:
           [ "$TOTAL" -gt 0 ] || { echo "✗ lcov.info records no lines"; exit 1; }
           PCT=$(( HIT * 100 / TOTAL ))
           echo "line coverage: ${PCT}% (${HIT}/${TOTAL})"
-          if [ "$PCT" -lt 90 ]; then
-            echo "✗ line coverage ${PCT}% is below the 90% floor"
+          if [ "$PCT" -lt 98 ]; then
+            echo "✗ line coverage ${PCT}% is below the 98% floor"
             exit 1
           fi
-          echo "✓ line coverage ${PCT}% clears the 90% floor"
+          echo "✓ line coverage ${PCT}% clears the 98% floor"
 
       - name: Upload to Codecov
         uses: codecov/codecov-action@v5

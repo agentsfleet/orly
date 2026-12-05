@@ -15,7 +15,7 @@ export type GateReport = {
 
 type Override = { criterion: string; reason: string };
 
-const GATE_ORDER = ["work", "verify", "pr"] as const;
+const GATE_ORDER = ["spec", "work", "verify", "pr"] as const;
 
 // Strict trailer shape: "Orly-Override: <criterion> (<reason>)". A trailer
 // that does not parse is not an override — the gate stays red rather than
@@ -28,9 +28,26 @@ const OVERRIDDEN_DETAIL = "overridden";
 // Run one gate: evaluate its criteria fresh from git + the working tree.
 // A red criterion with a matching Orly-Override trailer on the branch is
 // reported as overridden — satisfied, but never plain green.
-export function runGate(model: RulesModel, root: string, gate: GateName, acceptDirty = false, reuseVerification = false): GateReport {
+export type GateRunOptions = { specPath?: string; requireReview?: boolean };
+
+export function runGate(
+  model: RulesModel,
+  root: string,
+  gate: GateName,
+  acceptDirty = false,
+  reuseVerification = false,
+  options: GateRunOptions = {},
+): GateReport {
   const base = defaultMergeBase(root);
-  const context: CriterionContext = { root, model, acceptDirty, reuseVerification, ...(base ? { base } : {}) };
+  const context: CriterionContext = {
+    root,
+    model,
+    acceptDirty,
+    reuseVerification,
+    ...(options.requireReview ? { requireReview: true } : {}),
+    ...(options.specPath ? { specPath: options.specPath } : {}),
+    ...(base ? { base } : {}),
+  };
   const overrides = branchOverrides(root, base);
   const criteria = criteriaFor(gate, context);
   const results = criteria.filter((entry) => entry.kind === "check").map((entry) => evaluate(entry, context, overrides));

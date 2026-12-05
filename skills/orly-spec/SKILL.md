@@ -16,14 +16,15 @@ and its shape in `.orly/standards/spec-template.md`.
 ## Steps
 
 1. **Check the setup.** Run `orly doctor` and stop on any red line.
-   When `.orly/orly.json` enables `workflow.memory`, load Notion context (`MEM-BOOT`) before exploring.
+   When `.orly/orly.json` enables `workflow.memory`, load Notion `Core Rules`, `Projects`, and latest `Sessions` (`MEM-BOOT`) before exploring.
 2. **Explore.** Restate the idea in your own words. Find prior art in this
    repository and its siblings under `~/Projects`, then run EGM's
    `egm-brainstorm` on the idea.
-3. **Choose.** Put two to four shapes with their costs to the owner through
-   AskUserQuestion, with your call first. A question that times out is not an
-   answer: wait. Record the owner's verbatim words in Discovery with
-   `orly note "<QUOTE>" --spec <PATH>` once the spec file exists.
+3. **Choose.** Emit a 5-part Decision Packet (Trigger, Grounded facts, Premise
+   check, 2–3 Options with ASCII picture + `my call`, Updates & capture) through
+   AskUserQuestion when available. A timed-out question is not an answer: wait.
+   Record the owner's verbatim words with `orly note "<QUOTE>" --spec <PATH>`
+   once the spec file exists (and log an ADR in Notion `Decisions`).
 4. **Name.** Fetch `origin/main`, then pick the next free `M{N}_{WS}` across
    `git ls-tree -r --name-only origin/main docs/` and
    `git log origin/main --name-only --pretty=format: -- 'docs/v*/'` (plus Notion
@@ -66,7 +67,8 @@ and its shape in `.orly/standards/spec-template.md`.
    owner, and `orly note` records each ruling.
 
    Discovery records the model, its version, the finding counts, and each
-   contested finding with the reason it was declined.
+   contested finding with the reason it was declined. Pipe the structured review
+   JSON into `orly review --spec <PATH>` and run `orly gate spec <PATH>` until green.
 7. **Land.** Cut `docs/m{N}-<slug>-spec` from the fetched `origin/main`,
    commit the spec, push, and open a docs-only Pull Request. The default
    branch requires pull requests.

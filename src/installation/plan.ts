@@ -7,12 +7,12 @@ import { Renderer } from "../render";
 
 const MARKDOWN_EXTENSION = ".md";
 const SKILLS_SEGMENT = "/skills/";
-const CLAUDE_AGENTS = ".claude/agents/";
+const AGENTS_SEGMENT = "/agents/";
 export type PlannedFile = { target: string; content: Uint8Array; mode: string };
 
 function installedPath(target: string): string {
   if (target.startsWith(".orly/")) return target;
-  if (target.startsWith(CLAUDE_AGENTS) || target.includes(SKILLS_SEGMENT)) return target;
+  if (target.includes(AGENTS_SEGMENT) || target.includes(SKILLS_SEGMENT)) return target;
   return `.orly/${target}`;
 }
 

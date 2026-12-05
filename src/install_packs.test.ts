@@ -60,7 +60,7 @@ describe("opt-in pack selection", () => {
     const model = await RulesModel.load(ROOT);
     const repo = newRepository();
     for (const extension of SOURCE_EXTENSIONS) await Bun.write(join(repo, `src/source.${extension}`), "\n");
-    await Bun.write(join(repo, ".orly/orly.json"), JSON.stringify({ schema_version: 1, orly_version: "", packs: ["product.agentsfleet"], commands: {}, managed: [] }));
+    await Bun.write(join(repo, ".orly/orly.json"), JSON.stringify({ schema_version: 1, packs: ["product.agentsfleet"], commands: {}, managed: [] }));
 
     const result = await install(model, { targetRoot: repo, force: false, installHooks: true, orlyVersion: ENGINE_VERSION });
 
@@ -79,7 +79,7 @@ describe("opt-in pack selection", () => {
     const model = await RulesModel.load(ROOT);
     const repo = newRepository();
     await Bun.write(join(repo, ".orly/orly.json"), JSON.stringify({
-      schema_version: 1, orly_version: "", packs: ["workflow.memory"],
+      schema_version: 1, packs: ["workflow.memory"],
       commands: { "verify.unit": [["true"]] }, memory: { project: "demo" }, managed: [],
     }));
 

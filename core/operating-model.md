@@ -30,19 +30,21 @@ Never weaken a rule, add a suppression, or baseline findings to get green. Never
 
 ## Deciding
 
-**Pre-task ambiguity** → `ASSUMPTIONS I'M MAKING: 1. … -> Correct me now or I'll proceed.` Push back with concrete alternatives on clear security, cost or maintainability risk. **Mid-task conflict** → stop, name the confusion, ask one precise question, wait.
+**Stop-Triggers (never self-classify as routine):** stop and ask the owner before touching schemas, migrations, auth, secrets, or CI/CD. Also stop for public CLI/HTTP wire shapes, new dependencies, paid runs, gate overrides, edits outside `Files Changed`, or 2+ viable architectures.
 
-**Asking the user to decide** → **AskUserQuestion, never prose:** the ask in one sentence · **☠️ my call** + why · what yes and no each do · ≤4 options. A question that times out is not a yes.
+**Decision Packet:** emit (1) the trigger, (2) grounded `file:line` or command facts on the target branch, and (3) one premise check or counterexample. Follow with 2–3 options (an ASCII picture when structural), **☠️ my call** + why, and doc updates.
 
-**Routine choices** → pick and proceed with a one-line why. If the answer is grep-able, grep.
+Use `AskUserQuestion` when available; a timed-out question is not a yes. Record rulings with `orly note` (and `--trigger` when a stop-trigger fired).
+
+**Routine reversible choices outside all triggers** → pick the smallest testable option, act, and report in one line. If the answer is grep-able, grep.
 
 ## Memory
 
 Auto-memory is **disabled**; never write `**/memory/*.md` or any `MEMORY.md`. gstack `/learn` is not used either.
 
 <!-- oracle-packs:start workflow.memory -->
-**External Notion brain (`https://mcp.notion.com/mcp`):** before planning or editing, read Core Taste, the `Projects` brief for `memory.project`, and the latest `Sessions` row.
-Mid-turn, query `Taste & Craft Playbooks` or Architecture Decision Records (`Decisions (ADRs)`) on demand, log repeated corrections as `Candidate`, and write one `Sessions` row at close.
+**External Notion brain (`https://mcp.notion.com/mcp`):** before planning or editing, read `Core Rules`, the `Projects` brief for `memory.project`, and the latest `Sessions` row.
+Mid-turn, query `Playbooks` or `Decisions` on demand, log repeated corrections as `Candidate`, and write one `Sessions` row at close.
 
 If Notion Model Context Protocol (`MCP`) is unreachable, declare `unverified: Notion MCP unavailable`, keep the fallback defaults in `standards/memory.md`, and print the handoff in chat.
 See `standards/memory.md` and `docs/MEMORY.md`.
@@ -126,7 +128,9 @@ Stage states are `not started`, `in progress`, `blocked` and `done`; specs use `
 
 **Anchor invariant — `orly gate` proves the boundary.** No PR opens unless every `orly gate pr` criterion is green or carries a user-recorded `Orly-Override` trailer. `orly gate pr` is the command CHORE(close) runs; a push is never proof that tests ran.
 
-`work` runs the declared `conform` at commit. `verify` runs documentation checks and non-test `verify.*` commands at push. `pr` checks branch shape, clean tree, the upstream revision, documentation, `coupled` paths, `tests.proven` and every declared `verify.*` command.
+`spec` validates spec structure and its review receipt. `work` checks configuration, active spec `Files Changed` scope, `triggers.decided`, and `conform` at commit. `verify` runs documentation checks and non-test `verify.*` commands at push.
+
+`pr` checks branch shape, clean tree, upstream revision, documentation, `coupled` paths, spec scope, triggers, review receipt, `tests.proven`, and every declared `verify.*` command. `orly rules` routes the diff or spec to its minimal rule set in one pass.
 
 Inspect prerequisites first and report unrun commands. Reuse requires explicit opt-in and current hermetic evidence.
 

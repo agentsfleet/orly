@@ -8,7 +8,7 @@ import { cleanupTemporaryDirectories, newRepository, orly, ROOT, writeFixtureCon
 const SPEC = "docs/v2/active/M40_001_P2_CLI_FIXTURE_NOTES.md";
 const OTHER = "docs/v2/active/M41_001_P2_CLI_OTHER_NOTES.md";
 const QUOTE = "ship it without the alias";
-const STAMPED = /^- > Owner \(Indy, [A-Z][a-z]{2} \d{2}, \d{4} \d{2}:\d{2}\): "ship it without the alias"/;
+const STAMPED = /^- > Owner \(Indy, [A-Z][a-z]{2} \d{2}, \d{4}: \d{2}:\d{2} [AP]M IST \(\d{2}:\d{2} [AP]M UTC\)\): "ship it without the alias"/;
 const DISCOVERY = [
   "## Discovery (consult log)",
   "",
@@ -118,5 +118,14 @@ test("a spec written with CRLF line endings keeps them", () => {
   const root = noteRepository(["persona.indy"], { [SPEC]: `# M40_001: Fixture\r\n\r\n## Discovery\r\n\r\n- none\r\n` });
   expect(orly(root, ROOT, "note", QUOTE).code).toBe(0);
   const text = readFileSync(join(root, SPEC), "utf8");
-  expect(text).toMatch(/- none\r\n- > Owner \(Indy, [^)]+\): "ship it without the alias"\r\n$/);
+  expect(text).toMatch(/- none\r\n- > Owner \(Indy, [^)]+\)\): "ship it without the alias"\r\n$/);
+});
+
+test("orly note --trigger records a signed decision even without an active spec", () => {
+  const root = noteRepository(["persona.indy"], {});
+  const result = orly(root, ROOT, "note", QUOTE, "--trigger", "schema/**", "--adr", "https://app.notion.com/p/adr1");
+  expect(result.code, result.output).toBe(0);
+  expect(result.output).toContain("noted in trigger schema/**");
+  expect(result.output).toContain("[trigger: schema/**]");
+  expect(result.output).toContain("(ADR: https://app.notion.com/p/adr1)");
 });

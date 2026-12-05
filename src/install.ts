@@ -69,7 +69,7 @@ async function materialise(root: string, layout: Layout, planned: PlannedFile[],
   const destinations = new Set([...planned.map((file) => file.target), ...preservedHooks]);
   const deletes = migrationDeletes(root, config, destinations);
   const { files: staged, skipped: loaderSkipped } = await stagePlan(root, layout, planned, deletes.map((file) => file.path));
-  const next = { ...config, orly_version: options.orlyVersion, managed: [...destinations] };
+  const next = { ...config, managed: [...destinations] };
   staged.push({ target: CONFIG_PATH, content: Buffer.from(serialiseConfig(next)), mode: MODE_REGULAR });
   const written: string[] = [];
   const skipped: string[] = [...loaderSkipped];

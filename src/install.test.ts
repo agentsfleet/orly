@@ -259,7 +259,7 @@ describe("install", () => {
     expect(existsSync(join(repo, ".orly", "orly.json"))).toBe(true);
   });
 
-  test("the written config records the engine version and every materialised file", async () => {
+  test("the written config records every materialised file and omits orly_version", async () => {
     const model = await RulesModel.load(ROOT);
     const repo = newRepository();
     await Bun.write(join(repo, "src/lib.rs"), "pub fn main() {}\n");
@@ -268,9 +268,10 @@ describe("install", () => {
 
     const config = await readConfig(repo);
     expect(config).toBeDefined();
-    expect(config?.orly_version).toBe("0.4.0");
+    expect(await Bun.file(join(repo, ".orly/orly.json")).text()).not.toContain("orly_version");
     expect(config?.managed).toContain(".orly/standards/languages/rust.md");
     expect(config?.managed).toContain(".orly/hooks/pre-commit");
+    expect(await Bun.file(join(repo, ".orly/hooks/pre-commit")).text()).toContain("@agentsfleet/orly@0.4.0");
   });
 
   test("refuses atomically when a selected pack's file cites a façade no selected pack provides", async () => {

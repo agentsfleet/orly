@@ -15,7 +15,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 
 for (const [field, value] of [
   ["packs", null], ["packs", [false]], ["managed", {}], ["managed", [""]],
-  ["orly_version", {}], ["orly_version", "yesterday"], ["schema_version", 2],
+  ["schema_version", 2],
   ["unknown_setting", true], ["limits", []], ["limits", { [UNIT_LANE]: { timeout_ms: 0 } }],
   ["limits", { [UNIT_LANE]: { output_bytes: -1 } }], ["limits", { [UNIT_LANE]: { timeout_ms: 1.5 } }],
   ["limits", { [UNIT_LANE]: { typo: 10 } }], ["limits", { [UNIT_LANE]: null }],
@@ -32,6 +32,8 @@ for (const [field, value] of [
   ["coupled", [{ when: ["src/wire/"], then: ["VERSION"], why: "unknown key" }]], ["coupled", [{ when: [""], then: ["VERSION"] }]],
   ["memory", []], ["memory", {}], ["memory", { project: "" }], ["memory", { project: "AgentsFleet" }],
   ["memory", { project: "agents/fleet" }], ["memory", { project: "agentsfleet", extra: true }],
+  ["triggers", []], ["triggers", { stop_paths: [] }], ["triggers", { stop_paths: ["../outside"] }],
+  ["triggers", { extra: true }], ["review", []], ["review", { required: "yes" }], ["review", { extra: true }],
 ] as Array<[string, unknown]>) {
   test(`both configuration readers reject invalid ${field} value ${JSON.stringify(value)}`, async () => {
     const root = mkdtempSync(join(tmpdir(), "orly-config-validation-"));
@@ -69,6 +71,15 @@ test("a memory project pointer survives a rewrite exactly", () => {
   expect(parseConfig(JSON.parse(serialiseConfig(config)))).toEqual(config);
 });
 
+test("triggers and review settings survive a rewrite exactly", () => {
+  const triggers = { stop_paths: ["schema/**", ".github/workflows/**"] };
+  const review = { required: true };
+  const config = parseConfig({ ...BASE, triggers, review });
+  expect(JSON.parse(serialiseConfig(config)).triggers).toEqual(triggers);
+  expect(JSON.parse(serialiseConfig(config)).review).toEqual(review);
+  expect(parseConfig(JSON.parse(serialiseConfig(config)))).toEqual(config);
+});
+
 test("configuration limits survive a rewrite and override only their named lane", () => {
   const limits = { [UNIT_LANE]: { timeout_ms: 200, output_bytes: 4096 }, conform: { timeout_ms: 500 } };
   const config = parseConfig({ ...BASE, limits });
@@ -78,16 +89,17 @@ test("configuration limits survive a rewrite and override only their named lane"
   expect(limitsFor(config.limits, "verify.integration")).toEqual({ timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS, output_bytes: DEFAULT_COMMAND_OUTPUT_BYTES });
 });
 
-test("a 0.27 configuration's digests are dropped, not refused", () => {
-  const config = parseConfig({ ...BASE, digests: { "AGENTS.md": "sha256:0" } });
-  expect(serialiseConfig(config)).not.toContain("digests");
+test("a 0.27 configuration's digests and 0.95 orly_version are dropped, not refused", () => {
+  const config = parseConfig({ ...BASE, orly_version: "0.95.0", digests: { "AGENTS.md": "sha256:0" } });
+  const written = serialiseConfig(config);
+  expect(written).not.toContain("digests");
+  expect(written).not.toContain("orly_version");
 });
 
 test("a minimal seeded configuration normalizes optional ownership records", () => {
   const config = parseConfig({ schema_version: 1 });
   expect(config.packs).toEqual([]);
   expect(config.managed).toEqual([]);
-  expect(config.orly_version).toBe("");
 });
 
 // The schema is strict and has no `execution` key, so a configuration that

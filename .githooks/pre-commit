@@ -14,7 +14,7 @@ unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX \
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT" || exit 1
 # Every commit runs the work gate from this checkout's own engine: the
-# declared conform command, `make conform`, runs `orly verify` over the
+# declared conform command, `bin/orly verify`, checks the
 # standards catalogue, the root render and the pack copies, in well under a
 # second. The full audit runs in CI (.github/workflows/harness.yml), and
 # `orly gate pr` runs every declared verify.* command before a PR opens.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, symlinkSync } from "node:fs";
+import { existsSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { assertWritableInside, isObject, readJsonObject, RulesModel } from "./model";
@@ -54,5 +54,19 @@ describe("RulesModel", () => {
     const model = new RulesModel(source.root, registry);
 
     expect(() => model.validate()).toThrow("fixture source is missing");
+  });
+
+  test("rejects malformed packs, rules, sources, and non-object JSON files", async () => {
+    const dir = temporaryDirectory();
+    const badModel = new RulesModel(dir, {
+      schema_version: 2,
+      core_documents: [123],
+      packs: { badPack: "nope", badFiles: { extensions: "no", managed_files: "no" }, badEntry: { extensions: [], managed_files: ["nope"] } },
+      rules: ["nope", { key: "" }, { key: "dup", state: "bogus", pack: "missing" }],
+    });
+    expect(() => badModel.validate()).toThrow();
+    expect(() => new RulesModel(dir, { packs: { p: { managed_files: [{ source: 1, target: "x" }] } } }).managedFiles("p")).toThrow("string source and target");
+    writeFileSync(join(dir, "array.json"), "[]");
+    await expect(readJsonObject(join(dir, "array.json"))).rejects.toThrow("not an object");
   });
 });

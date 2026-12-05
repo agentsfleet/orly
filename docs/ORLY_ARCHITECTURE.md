@@ -151,7 +151,7 @@ Personal working notes, owner taste, decisions and session handoffs live in Noti
 
 A rule change edits its standard; a new rule takes a new identifier, and `orly verify` proves each identifier has one home.
 Every commit runs `orly gate work`, which runs `orly verify`, and a push runs gitleaks.
-CI runs `make audit`, `make install-evals` and the unit suite with coverage on every pull request.
+CI runs `make audit`, `bun run test:install`, and the unit suite with coverage on every pull request.
 
 `orly doctor` checks that Claude Code and Codex runtimes have gstack and EGM, detects Antigravity without demanding those plugins, and verifies `memory.project` when `workflow.memory` is active.
 A machine with no agent runtime, such as a CI runner, skips helper checks. Orly collects no usage telemetry.

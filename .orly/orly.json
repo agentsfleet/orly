@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "orly_version": "0.95.0",
   "packs": [
     "domain.auth",
     "domain.changelog",
@@ -24,8 +23,8 @@
   "commands": {
     "conform": [
       [
-        "make",
-        "conform"
+        "bin/orly",
+        "verify"
       ]
     ],
     "verify.unit": [

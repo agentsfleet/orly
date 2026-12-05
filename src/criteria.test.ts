@@ -31,9 +31,9 @@ describe("criteriaFor", () => {
   // work is the commit-time gate, and a commit hook's tree is dirty by
   // construction. It asks the repository's own conform command and nothing
   // about git state.
-  test("work evaluates the profile and the conform tier", async () => {
+  test("work evaluates the profile, scope, triggers, and conform tier", async () => {
     const project = newSpecRepository();
-    expect(named(WORK, await contextFor(project))).toEqual(["cmd.conform", REPO_CONFIG]);
+    expect(named(WORK, await contextFor(project))).toEqual(["cmd.conform", REPO_CONFIG, "spec.scope", "triggers.decided"]);
   });
 
   test("verify permits unfinished Sections and excludes boundary test suites", async () => {
@@ -49,13 +49,13 @@ describe("criteriaFor", () => {
     expect(names).not.toContain("cmd.verify.integration");
   });
 
-  // A spec is reviewed while it is written, so no criterion grades one, even on
-  // a branch carrying an active spec; the docs check reads only leftover slots.
-  test("pr gate runs no spec criterion", async () => {
+  test("pr gate enforces branch, scope, triggers, review receipt, and docs criteria", async () => {
     const project = newSpecRepository();
     const names = named(PR, await contextFor(project));
 
-    expect(names.filter((name) => name.startsWith("spec."))).toEqual([]);
+    expect(names).toContain("spec.scope");
+    expect(names).toContain("triggers.decided");
+    expect(names).toContain("review.receipt");
     for (const required of ["git.pushed", REPO_CONFIG, "docs.language", "docs.updated"]) {
       expect(names).toContain(required);
     }
@@ -199,7 +199,7 @@ describe("an optional conform command", () => {
     const context = { root: project, model, acceptDirty: false };
 
     const criteria = criteriaFor(WORK, context);
-    expect(criteria.map((criterion) => criterion.name)).toEqual([REPO_CONFIG]);
+    expect(criteria.map((criterion) => criterion.name)).toEqual([REPO_CONFIG, "spec.scope", "triggers.decided"]);
     expect(criteria.every((criterion) => criterion.evaluate(context).ok)).toBe(true);
   });
 });

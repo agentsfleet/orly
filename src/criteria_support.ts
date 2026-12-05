@@ -11,6 +11,8 @@ export type CriterionContext = {
   model: RulesModel;
   acceptDirty: boolean;
   reuseVerification?: boolean;
+  requireReview?: boolean;
+  specPath?: string;
   base?: string;
   config?: RepoConfig | null;
   surfaces?: SurfaceReport;
