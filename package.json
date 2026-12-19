@@ -4,7 +4,7 @@
   "description": "Repository-scoped engineering harness: renders agent rules, materialises the gates that enforce them, and proves the PR boundary — for any coding agent.",
   "license": "MIT",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "test": "bun test src",
     "test:install": "bash evals/install/run.sh",
@@ -34,7 +34,7 @@
     "amp"
   ],
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "files": [
     "bin/orly",
@@ -59,7 +59,7 @@
     "access": "public"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "aws-sdk-client-mock": "4.1.0",
     "tsrs": "0.25.0-ts7.1.0-beta"
   },

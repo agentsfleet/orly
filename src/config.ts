@@ -104,7 +104,7 @@ function ignoredPaths(targetRoot: string, paths: string[]): Set<string> {
   if (paths.length === 0) return new Set();
   // `-z` works only with --stdin: paths go in and come out NUL-separated (CODE-GITZ).
   const result = git(targetRoot, ["check-ignore", "--stdin", "-z"], { stdin: `${paths.join("\0")}\0` });
-  if (result.signalCode || ![0, 1].includes(result.exitCode)) throw new OrlyError("cannot inspect ignored managed paths; Git inspection failed");
+  if (result.signalCode || result.exitCode === null || ![0, 1].includes(result.exitCode)) throw new OrlyError("cannot inspect ignored managed paths; Git inspection failed");
   return new Set(result.stdout.toString().split("\0").filter(Boolean));
 }
 
