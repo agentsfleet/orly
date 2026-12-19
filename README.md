@@ -4,7 +4,7 @@
 
 # orly
 
-[![Bun ≥1.4.5](https://img.shields.io/badge/Bun-%E2%89%A51.4.5-black)](https://bun.sh)
+[![Bun ≥1.5.0](https://img.shields.io/badge/Bun-%E2%89%A51.5.0-black)](https://bun.sh)
 [![MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Repository rules, diff-scoped rule routing, and verification gates for coding agents.
@@ -27,7 +27,7 @@ Run `orly rules` once to map a 3-file or 300-file diff to its minimal standard s
 
 ## Install
 
-Needs Git and Bun 1.4.5 or newer (no Node runtime required). In the repository you want governed:
+Needs Git and Bun 1.5.0 or newer (no Node runtime required). In the repository you want governed:
 
 ```bash
 bunx --bun @agentsfleet/orly init
