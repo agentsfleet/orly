@@ -47,7 +47,7 @@ export function names(report: { results: Array<{ name: string }> }): string[] {
 
 export function orly(project: string, registry: string, ...args: string[]): { code: number; output: string } {
   const result = Bun.spawnSync(["bun", join(ROOT, "src/cli.ts"), "--root", registry, ...args], { cwd: project, env: HERMETIC_ENVIRONMENT, stdout: PIPE_OUTPUT, stderr: PIPE_OUTPUT });
-  return { code: result.exitCode, output: `${result.stdout.toString()}${result.stderr.toString()}` };
+  return { code: result.exitCode ?? -1, output: `${result.stdout.toString()}${result.stderr.toString()}` };
 }
 
 // A minimal registry root: the gate verbs read the repository's own config and

@@ -45,7 +45,7 @@ test("an exec /tmp is left alone", () => {
 function checkout(fixture: { root: string; ref: string; commit: string }): { code: number; head: string; stderr: string } {
   const paths = `WORK='${join(fixture.root, "work")}' BUNDLE='${join(fixture.root, "sent.bundle")}'`;
   const run = Bun.spawnSync(["bash", "-c", `source '${PRELUDE}' && ${paths} BURST_REF='${fixture.ref}' BURST_COMMIT='${fixture.commit}' checkout && git rev-parse HEAD`], { env: { PATH: process.env.PATH ?? "", HOME: fixture.root } });
-  return { code: run.exitCode, head: run.stdout.toString().trim().split("\n").at(-1) ?? "", stderr: run.stderr.toString() };
+  return { code: run.exitCode ?? -1, head: run.stdout.toString().trim().split("\n").at(-1) ?? "", stderr: run.stderr.toString() };
 }
 
 function repository(root: string): { older: string; newer: string } {

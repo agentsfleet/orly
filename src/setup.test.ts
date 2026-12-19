@@ -26,7 +26,7 @@ function doctor(root: string): { code: number; output: string } {
   const home = temporaryDirectory();
   const env = { ...UNSCOPED_ENVIRONMENT, HOME: home, CODEX_HOME: join(home, ".codex") };
   const result = Bun.spawnSync(["bun", join(ROOT, "src/cli.ts"), "--root", ROOT, "doctor"], { cwd: root, env, stdout: "pipe", stderr: "pipe" });
-  return { code: result.exitCode, output: `${result.stdout.toString()}${result.stderr.toString()}` };
+  return { code: result.exitCode ?? -1, output: `${result.stdout.toString()}${result.stderr.toString()}` };
 }
 
 describe("setup completeness", () => {
